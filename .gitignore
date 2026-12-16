@@ -48,3 +48,5 @@ yarn-error.log*
 # === Custom Paths ===
 scripts/.env
 scripts/output.log
+.neon
+.env.local
