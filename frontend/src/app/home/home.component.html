@@ -1,16 +1,14 @@
 <div class="home-container">
   <div class="center-container">
-    <a
-      class="opps"
-      *ngFor="let opp of opps | keyvalue"
-      [routerLink]="'/opps/' + opp.key"
-    >
-      <img
-        [src]="'assets/img/' + opp.key + '.png'"
-        alt="{{ opp.key }} logo"
-        class="opp-logo"
-      />
-      <h2>{{ opp.key }}</h2>
-    </a>
+    @for (opp of opps | keyvalue; track opp) {
+      <a class="opps" [routerLink]="'/opps/' + opp.key">
+        <img
+          [src]="'assets/img/' + opp.key + '.png'"
+          alt="{{ opp.key }} logo"
+          class="opp-logo"
+        />
+        <h2>{{ opp.key }}</h2>
+      </a>
+    }
   </div>
 </div>

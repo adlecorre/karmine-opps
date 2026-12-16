@@ -1,24 +1,28 @@
 <div id="title-container">
   <h1>Matchs contre {{ oppsName }}</h1>
 </div>
-<div class="games-container" *ngFor="let team of opps | keyvalue">
-  <ng-container *ngIf="team.key === oppsName">
-    <div class="game" *ngFor="let game of team.value.games">
-      <img
-        [src]="'assets/img/games/' + formatGame(game) + '.png'"
-        [class.clicked]="isClicked(formatGameName(formatGame(game)))"
-        (click)="toggleClicked(formatGameName(formatGame(game)))"
-        alt="{{ game }} logo"
-        class="game-logo"
-        title="{{ game }}"
-        draggable="false"
-      />
-    </div>
-  </ng-container>
-</div>
+@for (team of opps | keyvalue; track team) {
+  <div class="games-container">
+    @if (team.key === oppsName) {
+      @for (game of team.value.games; track game) {
+        <div class="game">
+          <img
+            [src]="'assets/img/games/' + formatGame(game) + '.png'"
+            [class.clicked]="isClicked(formatGameName(formatGame(game)))"
+            (click)="toggleClicked(formatGameName(formatGame(game)))"
+            alt="{{ game }} logo"
+            class="game-logo"
+            title="{{ game }}"
+            draggable="false"
+          />
+        </div>
+      }
+    }
+  </div>
+}
 
 <div id="matches-container">
-  <ng-container *ngFor="let match of matches">
+  @for (match of matches; track match) {
     <div
       class="match {{ formatGameName(match.competition) }}"
       [class.hidden]="isClicked(formatGameName(match.competition))"
@@ -48,50 +52,54 @@
         </div>
       </div>
     </div>
-  </ng-container>
+  }
 </div>
 
 <!-- <div class="vod-container">
-        <a
-          *ngIf="match.flags[0] === 'hasVod'"
-          [href]="'https://lolesports.com/vod/' + match.id"
-          target="_blank"
-        >
-          <img
-            src="assets/img/misc/lolesport-icon.png"
-            alt="vod"
-            class="vod-icon"
-            title="VOD"
-            draggable="false"
-          />
-        </a>
+<a
+  *ngIf="match.flags[0] === 'hasVod'"
+  [href]="'https://lolesports.com/vod/' + match.id"
+  target="_blank"
+  >
+  <img
+    src="assets/img/misc/lolesport-icon.png"
+    alt="vod"
+    class="vod-icon"
+    title="VOD"
+    draggable="false"
+    />
+</a>
 
-        <a *ngIf="!match.flags[0]" href="{{ match.vodUrl }}" target="_blank">
-          <img
-            src="assets/img/misc/youtube-icon.png"
-            alt="YouTube Logo"
-            class="vod-icon"
-          />
-        </a>
-      </div> -->
+<a *ngIf="!match.flags[0]" href="{{ match.vodUrl }}" target="_blank">
+  <img
+    src="assets/img/misc/youtube-icon.png"
+    alt="YouTube Logo"
+    class="vod-icon"
+    />
+</a>
+</div> -->
 
 <div id="matches-container">
-  <div class="match" *ngFor="let match of matchesToCome" @fadeInUp>
-    <div class="match-info">
-      <div class="game-icon-container">
-        <img
-          [src]="'assets/img/games/icon/' + formatCompetition(match) + '.png'"
-          alt="League of Legends logo"
-          class="game-icon"
-        />
-      </div>
-      <div class="match-data">
-        <br />
-        <span *ngFor="let team of match.teams; let i = index">
-          {{ team.name }}{{ i < match.teams.length - 1 ? ' vs ' : '' }}
-        </span>
-        <br />
+  @for (match of matchesToCome; track match) {
+    <div class="match" @fadeInUp>
+      <div class="match-info">
+        <div class="game-icon-container">
+          <img
+            [src]="'assets/img/games/icon/' + formatCompetition(match) + '.png'"
+            alt="League of Legends logo"
+            class="game-icon"
+          />
+        </div>
+        <div class="match-data">
+          <br />
+          @for (team of match.teams; track team; let i = $index) {
+            <span>
+              {{ team.name }}{{ i < match.teams.length - 1 ? ' vs ' : '' }}
+            </span>
+          }
+          <br />
+        </div>
       </div>
     </div>
-  </div>
+  }
 </div>
