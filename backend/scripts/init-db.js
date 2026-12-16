@@ -6,7 +6,7 @@ const pool = require('./db');
 (async () => {
   const schema = fs.readFileSync(
     path.join(__dirname, '..', 'db', 'schema.sql'),
-    'utf8'
+    'utf8',
   );
   try {
     await pool.query(schema);

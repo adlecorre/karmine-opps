@@ -8,7 +8,7 @@ describe('OppsPageComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [OppsPageComponent]
+      declarations: [OppsPageComponent],
     });
     fixture = TestBed.createComponent(OppsPageComponent);
     component = fixture.componentInstance;

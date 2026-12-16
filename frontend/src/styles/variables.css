@@ -1,10 +1,9 @@
-
 :root {
   /* === Couleurs principales === */
-  --color-primary: #1E3A8A;       /* Bleu principal */
-  --color-secondary: #3B82F6;     
-  --color-warn: #f44336;    
-  --color-defeat : #DC2626;      /* Rouge alerte */
+  --color-primary: #1e3a8a; /* Bleu principal */
+  --color-secondary: #3b82f6;
+  --color-warn: #f44336;
+  --color-defeat: #dc2626; /* Rouge alerte */
 
   /* === Neutres === */
   --color-white: #ffffff;
@@ -14,7 +13,7 @@
   --color-gray: #9e9e9e;
 
   /* === Backgrounds === */
-  --bg-default: #F3F4F6;
+  --bg-default: #f3f4f6;
   --bg-dark: #121212;
 
   /* === Texte === */

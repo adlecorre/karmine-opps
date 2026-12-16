@@ -24,7 +24,7 @@
       [class.hidden]="isClicked(formatGameName(match.competition))"
       [ngClass]="{
         win: match.result === 'win',
-        loss: match.result === 'loss'
+        loss: match.result === 'loss',
       }"
       @fadeInUp
     >
@@ -40,7 +40,7 @@
         </div>
         <div class="match-data">
           <b> </b>
-          {{ match.date | date : "dd/MM/yyyy" }}
+          {{ match.date | date: 'dd/MM/yyyy' }}
           <br />
           <span> {{ match.kc_team }} vs {{ match.opps }} </span>
           <br />
@@ -51,8 +51,7 @@
   </ng-container>
 </div>
 
-
-        <!-- <div class="vod-container">
+<!-- <div class="vod-container">
         <a
           *ngIf="match.flags[0] === 'hasVod'"
           [href]="'https://lolesports.com/vod/' + match.id"
@@ -89,7 +88,7 @@
       <div class="match-data">
         <br />
         <span *ngFor="let team of match.teams; let i = index">
-          {{ team.name }}{{ i < match.teams.length - 1 ? " vs " : "" }}
+          {{ team.name }}{{ i < match.teams.length - 1 ? ' vs ' : '' }}
         </span>
         <br />
       </div>

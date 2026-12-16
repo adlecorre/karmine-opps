@@ -6,14 +6,16 @@ import { Router } from '@angular/router';
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.css'],
   animations: [
-  trigger('slideInFooter', [
-    transition(':enter', [
-      style({ transform: 'translateY(100%)', opacity: 0 }),
-      animate('500ms ease-out', style({ transform: 'translateY(0)', opacity: 1 }))
-    ])
-  ])
-]
-
+    trigger('slideInFooter', [
+      transition(':enter', [
+        style({ transform: 'translateY(100%)', opacity: 0 }),
+        animate(
+          '500ms ease-out',
+          style({ transform: 'translateY(0)', opacity: 1 }),
+        ),
+      ]),
+    ]),
+  ],
 })
 export class AppComponent {
   title = 'KarmineVersusOpps';
@@ -23,4 +25,3 @@ export class AppComponent {
     return this.router.url === '/';
   }
 }
-

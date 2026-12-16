@@ -4,12 +4,12 @@ import { HomeComponent } from './home/home.component';
 import { OppsPageComponent } from './opps-page/opps-page.component';
 
 const routes: Routes = [
-  { path: '', component: HomeComponent},
-  { path: 'opps/:oppsName', component: OppsPageComponent}
+  { path: '', component: HomeComponent },
+  { path: 'opps/:oppsName', component: OppsPageComponent },
 ];
 
 @NgModule({
   imports: [RouterModule.forRoot(routes)],
-  exports: [RouterModule]
+  exports: [RouterModule],
 })
-export class AppRoutingModule { }
+export class AppRoutingModule {}

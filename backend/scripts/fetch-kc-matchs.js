@@ -1,17 +1,19 @@
-require("dotenv").config({ path: require("node:path").join(__dirname, "..", ".env") });
-const { Client } = require("pg");
-const tournamentLoLConfig = require("./tournamentsLoLConfig");
+require('dotenv').config({
+  path: require('node:path').join(__dirname, '..', '.env'),
+});
+const { Client } = require('pg');
+const tournamentLoLConfig = require('./tournamentsLoLConfig');
 
 const API_KEY = process.env.LOL_API_KEY;
 if (!API_KEY) {
-  console.error("❌ LOL_API_KEY manquante (voir backend/.env.example)");
+  console.error('❌ LOL_API_KEY manquante (voir backend/.env.example)');
   process.exit(1);
 }
 const STANDINGS_URL =
-  "https://esports-api.lolesports.com/persisted/gw/getStandings";
+  'https://esports-api.lolesports.com/persisted/gw/getStandings';
 const EVENT_DETAILS_URL =
-  "https://esports-api.lolesports.com/persisted/gw/getEventDetails";
-const GAME_DETAILS_URL = "https://feed.lolesports.com/livestats/v1/window/";
+  'https://esports-api.lolesports.com/persisted/gw/getEventDetails';
+const GAME_DETAILS_URL = 'https://feed.lolesports.com/livestats/v1/window/';
 
 (async () => {
   const client = new Client({
@@ -25,12 +27,12 @@ const GAME_DETAILS_URL = "https://feed.lolesports.com/livestats/v1/window/";
 
     const tournamentIds = Object.keys(tournamentLoLConfig || {});
     if (tournamentIds.length === 0) {
-      console.warn("⚠️ Aucun tournoi trouvé dans la config");
+      console.warn('⚠️ Aucun tournoi trouvé dans la config');
     }
 
     for (const tournamentId of tournamentIds) {
       const url = `${STANDINGS_URL}?hl=fr-FR&tournamentId=${tournamentId}`;
-      const headers = { "x-api-key": API_KEY };
+      const headers = { 'x-api-key': API_KEY };
 
       const res = await fetch(url, { headers });
       const json = await res.json();
@@ -64,7 +66,7 @@ const GAME_DETAILS_URL = "https://feed.lolesports.com/livestats/v1/window/";
           match.scoreKC,
           match.scoreOpps,
           match.kc_team,
-        ]
+        ],
       );
     }
 
@@ -73,7 +75,7 @@ const GAME_DETAILS_URL = "https://feed.lolesports.com/livestats/v1/window/";
     // Insertion ou mise à jour des games
     for (const match of allMatches) {
       const url = `${EVENT_DETAILS_URL}?hl=fr-FR&id=${match.id}`;
-      const headers = { "x-api-key": API_KEY };
+      const headers = { 'x-api-key': API_KEY };
       try {
         const res = await fetch(url, { headers });
         const json = await res.json();
@@ -83,7 +85,7 @@ const GAME_DETAILS_URL = "https://feed.lolesports.com/livestats/v1/window/";
         let firstGameId = games.length > 0 ? games[0].id : null;
         if (firstGameId === null) {
           console.warn(
-            `⚠️ Aucun game trouvé pour le match ${match.id} (${match.competition})`
+            `⚠️ Aucun game trouvé pour le match ${match.id} (${match.competition})`,
           );
           const bigId = BigInt(match.id);
           const newBigId = bigId + 1n;
@@ -91,7 +93,7 @@ const GAME_DETAILS_URL = "https://feed.lolesports.com/livestats/v1/window/";
         }
         try {
           const gameDetailsRes = await fetch(
-            `${GAME_DETAILS_URL}${firstGameId}`
+            `${GAME_DETAILS_URL}${firstGameId}`,
           );
           const gameDetailsJson = await gameDetailsRes.json();
 
@@ -107,7 +109,7 @@ const GAME_DETAILS_URL = "https://feed.lolesports.com/livestats/v1/window/";
         } catch (error) {
           console.error(
             `❌ Erreur lors de la récupération des détails du jeu pour le match ${match.id}`,
-            error
+            error,
           );
         }
 
@@ -118,22 +120,22 @@ const GAME_DETAILS_URL = "https://feed.lolesports.com/livestats/v1/window/";
              ON CONFLICT (id) DO UPDATE SET
                match_id = EXCLUDED.match_id,
                result = EXCLUDED.result`,
-            [game.id, match.id, null]
+            [game.id, match.id, null],
           );
         }
 
         console.log(
-          `🕹️ ${games.length} games insérées ou mises à jour pour le match ${match.id} ${match.competition}`
+          `🕹️ ${games.length} games insérées ou mises à jour pour le match ${match.id} ${match.competition}`,
         );
       } catch (error) {
         console.error(
           `❌ Erreur lors de la récupération des games pour match ${match.id}`,
-          error
+          error,
         );
       }
     }
   } catch (err) {
-    console.error("❌ Erreur dans le batch :", err);
+    console.error('❌ Erreur dans le batch :', err);
   } finally {
     await client.end();
   }
@@ -142,7 +144,7 @@ const GAME_DETAILS_URL = "https://feed.lolesports.com/livestats/v1/window/";
 function extractMatchesKC(data, tournamentId) {
   const matches = [];
   const config = tournamentLoLConfig[tournamentId];
-  const competition = config?.competition || "";
+  const competition = config?.competition || '';
 
   data.data?.standings?.forEach((standing) => {
     standing.stages.forEach((stage) => {
@@ -150,10 +152,10 @@ function extractMatchesKC(data, tournamentId) {
         section.matches.forEach((match) => {
           if (match.teams.length === 2) {
             const kcTeam = match.teams.find(
-              (t) => t.code === "KC" || t.code === "KCB"
+              (t) => t.code === 'KC' || t.code === 'KCB',
             );
             const opponent = match.teams.find(
-              (t) => t.code !== "KC" && t.code !== "KCB"
+              (t) => t.code !== 'KC' && t.code !== 'KCB',
             );
 
             if (kcTeam && opponent) {

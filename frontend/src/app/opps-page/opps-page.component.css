@@ -19,12 +19,12 @@
 
 .games-container {
   display: flex;
-  justify-content: center; 
+  justify-content: center;
 }
 .game {
   display: inline-block;
   text-align: center;
-  
+
   margin: 50px;
   padding: 5px;
   background: var(--color-background);
@@ -33,11 +33,18 @@
 }
 .clicked {
   filter: grayscale(100%) brightness(70%);
-  transform: scale(0.9);  
-  transition: filter 0.5s ease, transform 0.5s ease, background 0.5s ease; /* Transition fluide */
+  transform: scale(0.9);
+  transition:
+    filter 0.5s ease,
+    transform 0.5s ease,
+    background 0.5s ease; /* Transition fluide */
 
-  background: radial-gradient(circle, rgba(169, 169, 169, 0.8) 20%, rgba(169, 169, 169, 0) 70%);
-  border-radius: 10px; 
+  background: radial-gradient(
+    circle,
+    rgba(169, 169, 169, 0.8) 20%,
+    rgba(169, 169, 169, 0) 70%
+  );
+  border-radius: 10px;
 }
 
 .game:hover {
@@ -45,12 +52,11 @@
   cursor: pointer;
 }
 
-
 #matches-container {
   display: flex;
   flex-direction: column;
-  align-items: center; 
-  gap: 16px; 
+  align-items: center;
+  gap: 16px;
   padding: 2rem;
 }
 
@@ -67,25 +73,25 @@
 
 .match-info {
   display: flex;
-  align-items: center; 
-  justify-content: center; 
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  position: relative; 
+  position: relative;
 }
 
 .game-icon-container {
-  position: absolute; 
-  left: 0; 
+  position: absolute;
+  left: 0;
   display: flex;
-  align-items: center; 
-  justify-content: center; 
+  align-items: center;
+  justify-content: center;
   width: 50px;
   height: 50px;
 }
 
 .match-data {
-  text-align: center; 
-  width: 100%; 
+  text-align: center;
+  width: 100%;
 }
 
 .game-icon {
@@ -98,14 +104,13 @@
 }
 
 .vod-container {
-  position: absolute; 
-  right: 0; 
+  position: absolute;
+  right: 0;
   display: flex;
-  align-items: center; 
-  justify-content: center; 
+  align-items: center;
+  justify-content: center;
   width: 50px;
   height: 50px;
-
 }
 .vod-icon {
   max-width: 40px;

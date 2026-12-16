@@ -8,16 +8,22 @@ type OppsConfig = {
 };
 
 export const oppsConfig: OppsConfig = {
-  'GentleMates': {
+  GentleMates: {
     aliases: ['GentleMates', 'Gentle Mates', 'M8'],
-    games: ['Rocket League', 'Valorant (VCT)', 'League of Legends (LFL)']
+    games: ['Rocket League', 'Valorant (VCT)', 'League of Legends (LFL)'],
   },
-  'Solary': {
+  Solary: {
     aliases: ['Solary', 'SLY'],
-    games: ['League of Legends (LFL)']
+    games: ['League of Legends (LFL)'],
   },
-  'Vitality': {
+  Vitality: {
     aliases: ['Vitality', 'VIT', 'VITB'],
-    games: ['Rocket League', 'Valorant (VCT)', 'League of Legends (LEC)', 'League of Legends (LFL)', 'EMEA Masters']
-  }
+    games: [
+      'Rocket League',
+      'Valorant (VCT)',
+      'League of Legends (LEC)',
+      'League of Legends (LFL)',
+      'EMEA Masters',
+    ],
+  },
 };

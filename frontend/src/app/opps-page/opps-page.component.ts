@@ -15,7 +15,7 @@ import { MatchService } from '../match.service';
         style({ opacity: 0, transform: 'translateY(20px)' }),
         animate(
           '600ms ease-out',
-          style({ opacity: 1, transform: 'translateY(0)' })
+          style({ opacity: 1, transform: 'translateY(0)' }),
         ),
       ]),
     ]),
@@ -33,7 +33,7 @@ export class OppsPageComponent implements OnInit {
 
   constructor(
     private readonly route: ActivatedRoute,
-    private readonly matchService: MatchService
+    private readonly matchService: MatchService,
   ) {}
 
   ngOnInit(): void {
@@ -50,7 +50,7 @@ export class OppsPageComponent implements OnInit {
         error: (err) => {
           console.error(
             "Erreur lors du chargement des matchs depuis l'API :",
-            err
+            err,
           );
         },
       });
@@ -94,9 +94,7 @@ export class OppsPageComponent implements OnInit {
   }
 
   formatGame(game: string): string {
-    return game
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '');
+    return game.toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
   formatGameName(game: string): string {
@@ -107,26 +105,21 @@ export class OppsPageComponent implements OnInit {
     return game.toUpperCase();
   }
 
-
-
-toggleClicked(game: string): void {
-  if (this.activeCompetitions.has(game)) {
-    this.activeCompetitions.delete(game);
-  } else {
-    this.activeCompetitions.add(game);
+  toggleClicked(game: string): void {
+    if (this.activeCompetitions.has(game)) {
+      this.activeCompetitions.delete(game);
+    } else {
+      this.activeCompetitions.add(game);
+    }
   }
-}
-
 
   isClicked(game: string): boolean {
-  return this.activeCompetitions.has(game);
-}
-
+    return this.activeCompetitions.has(game);
+  }
 
   formatCompetition(match: any): string {
     return match.competition.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
   }
 
-// Winrate calculation
- 
+  // Winrate calculation
 }

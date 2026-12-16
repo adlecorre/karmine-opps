@@ -20,7 +20,9 @@ app.get('/api/matches', async (req, res) => {
 app.get('/api/matches/:id/games', async (req, res) => {
   const { id } = req.params;
   try {
-    const result = await pool.query('SELECT * FROM games WHERE match_id = $1', [id]);
+    const result = await pool.query('SELECT * FROM games WHERE match_id = $1', [
+      id,
+    ]);
     res.json(result.rows);
   } catch (error) {
     console.error('Erreur GET /matches/:id/games:', error);

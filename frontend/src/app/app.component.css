@@ -10,9 +10,9 @@
 }
 
 mat-toolbar {
-    background-color: var(--color-primary);
-    color: var(--color-white);
-    height: 150px;
+  background-color: var(--color-primary);
+  color: var(--color-white);
+  height: 150px;
 }
 
 #kc-logo {

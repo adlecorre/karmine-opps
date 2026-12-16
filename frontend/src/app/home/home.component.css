@@ -1,12 +1,12 @@
 .center-container {
   display: flex;
-  justify-content: center; 
+  justify-content: center;
 }
 
 .opps {
   display: inline-block;
   text-align: center;
-  
+
   margin: 50px;
 
   width: 166px;
@@ -25,5 +25,5 @@
 
 .opp-logo {
   margin-top: 5px;
-  max-height: 100px;    
+  max-height: 100px;
 }
