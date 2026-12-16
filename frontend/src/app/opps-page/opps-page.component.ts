@@ -20,6 +20,7 @@ import { MatchService } from '../match.service';
       ]),
     ]),
   ],
+  standalone: false,
 })
 export class OppsPageComponent implements OnInit {
   oppsName: string | undefined;

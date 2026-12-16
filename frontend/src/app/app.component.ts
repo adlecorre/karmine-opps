@@ -16,6 +16,7 @@ import { Router } from '@angular/router';
       ]),
     ]),
   ],
+  standalone: false,
 })
 export class AppComponent {
   title = 'KarmineVersusOpps';
