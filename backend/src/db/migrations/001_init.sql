@@ -1,5 +1,6 @@
 -- Schéma de la base Karmine Versus Opps.
--- Idempotent : peut être rejoué sans risque (npm run db:init).
+-- Migration initiale : tables créées à la main avant le suivi des migrations,
+-- d'où les IF NOT EXISTS.
 -- Les identifiants LoL Esports sont de grands entiers : stockés en TEXT
 -- pour éviter toute perte de précision côté JavaScript.
 

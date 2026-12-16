@@ -1,0 +1,116 @@
+// Accès aux rivaux et calcul de leurs bilans face à KC.
+import type {
+  CompetitionRecord,
+  Match,
+  Opp,
+  OppDetail,
+  OppSummary,
+  WinLoss,
+} from '@karmine/shared';
+import { pool } from '../db/pool.ts';
+
+interface WinLossRow {
+  played: number;
+  wins: number;
+  losses: number;
+}
+
+export function toWinLoss(row: WinLossRow | undefined): WinLoss {
+  const played = row?.played ?? 0;
+  const wins = row?.wins ?? 0;
+  const losses = row?.losses ?? 0;
+  const decided = wins + losses;
+  return {
+    played,
+    wins,
+    losses,
+    winrate: decided > 0 ? Math.round((wins / decided) * 1000) / 10 : null,
+  };
+}
+
+// Colonnes de comptage communes (count(*) renvoie un bigint : cast en int)
+const WIN_LOSS = `
+  count(*)::int AS played,
+  (count(*) FILTER (WHERE m.result = 'win'))::int AS wins,
+  (count(*) FILTER (WHERE m.result = 'loss'))::int AS losses`;
+
+async function listOpps(slug?: string): Promise<Opp[]> {
+  const { rows } = await pool.query<Opp>(
+    `SELECT o.slug, o.name, o.logo,
+            coalesce((SELECT array_agg(c.code ORDER BY c.code)
+                      FROM opp_codes c WHERE c.opp_slug = o.slug), '{}') AS codes,
+            coalesce((SELECT array_agg(d.label ORDER BY d.position)
+                      FROM opp_disciplines d WHERE d.opp_slug = o.slug), '{}') AS disciplines
+     FROM opps o
+     WHERE $1::text IS NULL OR o.slug = $1
+     ORDER BY o.name`,
+    [slug ?? null],
+  );
+  return rows;
+}
+
+export async function getOppSummaries(): Promise<OppSummary[]> {
+  const [opps, { rows: records }] = await Promise.all([
+    listOpps(),
+    pool.query<WinLossRow & { opp_slug: string }>(
+      `SELECT c.opp_slug, ${WIN_LOSS}
+       FROM matches m JOIN opp_codes c ON c.code = m.opps
+       GROUP BY c.opp_slug`,
+    ),
+  ]);
+  const bySlug = new Map(records.map((r) => [r.opp_slug, r]));
+  return opps.map((opp) => ({
+    ...opp,
+    record: toWinLoss(bySlug.get(opp.slug)),
+  }));
+}
+
+export async function getOppDetail(slug: string): Promise<OppDetail | null> {
+  const [opp] = await listOpps(slug);
+  if (!opp) return null;
+
+  const { rows } = await pool.query<WinLossRow & { competition: string }>(
+    `SELECT m.competition, ${WIN_LOSS}
+     FROM matches m JOIN opp_codes c ON c.code = m.opps
+     WHERE c.opp_slug = $1
+     GROUP BY m.competition
+     ORDER BY played DESC`,
+    [slug],
+  );
+  const byCompetition: CompetitionRecord[] = rows.map((r) => ({
+    competition: r.competition,
+    ...toWinLoss(r),
+  }));
+  const total = rows.reduce(
+    (acc, r) => ({
+      played: acc.played + r.played,
+      wins: acc.wins + r.wins,
+      losses: acc.losses + r.losses,
+    }),
+    { played: 0, wins: 0, losses: 0 },
+  );
+  return { ...opp, record: toWinLoss(total), byCompetition };
+}
+
+export async function oppExists(slug: string): Promise<boolean> {
+  const { rowCount } = await pool.query('SELECT 1 FROM opps WHERE slug = $1', [
+    slug,
+  ]);
+  return rowCount === 1;
+}
+
+export async function getOppMatches(
+  slug: string,
+  filters: { game?: string; competition?: string },
+): Promise<Match[]> {
+  const { rows } = await pool.query<Match>(
+    `SELECT m.*
+     FROM matches m JOIN opp_codes c ON c.code = m.opps
+     WHERE c.opp_slug = $1
+       AND ($2::text IS NULL OR m.game = $2)
+       AND ($3::text IS NULL OR m.competition = $3)
+     ORDER BY m.date DESC NULLS LAST`,
+    [slug, filters.game ?? null, filters.competition ?? null],
+  );
+  return rows;
+}
