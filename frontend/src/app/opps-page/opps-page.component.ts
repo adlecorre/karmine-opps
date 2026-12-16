@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { oppsConfig } from '../../config/opps.config';
 import { gameMappings } from '../../config/gameMapping'; // Importez le fichier de mappage
@@ -20,6 +20,7 @@ import { MatchService } from '../match.service';
       ]),
     ]),
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class OppsPageComponent implements OnInit {
