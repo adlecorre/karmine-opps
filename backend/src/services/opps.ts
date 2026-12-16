@@ -28,9 +28,10 @@ export function toWinLoss(row: WinLossRow | undefined): WinLoss {
   };
 }
 
-// Colonnes de comptage communes (count(*) renvoie un bigint : cast en int)
+// Colonnes de comptage communes (count renvoie un bigint : cast en int).
+// Un match sans résultat (à venir) n'est pas compté comme joué.
 const WIN_LOSS = `
-  count(*)::int AS played,
+  (count(*) FILTER (WHERE m.result IS NOT NULL))::int AS played,
   (count(*) FILTER (WHERE m.result = 'win'))::int AS wins,
   (count(*) FILTER (WHERE m.result = 'loss'))::int AS losses`;
 

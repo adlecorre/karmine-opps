@@ -1,204 +1,281 @@
-// Import des matchs de KC depuis l'API LoL Esports (npm run import).
-// Logique reprise de fetch-kc-matchs.js ; sa fiabilisation (vérification des
-// réponses, appels en parallèle, heuristique id + 1) est l'objet de l'étape 4.
+// Import des matchs de KC depuis l'API LoL Esports.
+//   npm run import            tournois jamais importés, en cours ou récents
+//   npm run import -- --all   tous les tournois des ligues suivies
+//
+// 1. Découvre les tournois des ligues suivies (table leagues)
+// 2. Récupère les matchs de KC de chaque tournoi à importer (getStandings)
+// 3. Les complète : date officielle (getSchedule), format BO et games
+//    (getEventDetails), date de la 1re game en secours (livestats)
+// 4. Enregistre le tout et affiche un bilan ; code de sortie 1 en cas d'erreur
 import { config } from '../config.ts';
 import { pool } from '../db/pool.ts';
+import { createLolApi, FatalApiError, type ScheduleEvent } from './lol/api.ts';
+import {
+  extractMatchesKC,
+  tournamentName,
+  type ExtractedMatch,
+} from './lol/extract.ts';
+import { mapLimit } from './lol/pool-limit.ts';
 
-const API_KEY = config.LOL_API_KEY;
-if (!API_KEY) {
+const RECENT_DAYS = 14; // un tournoi fini depuis moins longtemps est réimporté
+const CONCURRENCY = 4;
+
+if (!config.LOL_API_KEY) {
   console.error('❌ LOL_API_KEY manquante (voir backend/.env.example)');
   process.exit(1);
 }
-const headers = { 'x-api-key': API_KEY };
+const api = createLolApi(config.LOL_API_KEY);
+const importAll = process.argv.includes('--all');
 
-const STANDINGS_URL =
-  'https://esports-api.lolesports.com/persisted/gw/getStandings';
-const EVENT_DETAILS_URL =
-  'https://esports-api.lolesports.com/persisted/gw/getEventDetails';
-const GAME_DETAILS_URL = 'https://feed.lolesports.com/livestats/v1/window/';
+const stats = {
+  tournamentsDiscovered: 0,
+  tournamentsImported: 0,
+  inserted: 0,
+  updated: 0,
+  games: 0,
+  datesFromSchedule: 0,
+  datesFromLivestats: 0,
+  datesGuessed: 0,
+  errors: 0,
+};
 
-const KC_CODES = ['KC', 'KCB'];
-
-interface ApiTeam {
-  code?: string;
-  result?: { outcome?: string; gameWins?: number };
+function logError(context: string, error: unknown) {
+  if (error instanceof FatalApiError) throw error;
+  stats.errors++;
+  console.error(`❌ ${context} :`, (error as Error).message);
 }
-interface StandingsResponse {
-  data?: {
-    standings?: {
-      stages: { sections: { matches: { id: string; teams: ApiTeam[] }[] }[] }[];
-    }[];
-  };
-}
-interface Tournament {
+
+interface League {
   id: string;
   competition_code: string;
 }
-interface ExtractedMatch {
+interface TournamentRow {
   id: string;
-  competition: string;
-  tournamentId: string;
-  result: string | null;
-  scoreKC: number;
-  scoreOpps: number;
-  opps: string | null;
-  kc_team: string | null;
+  slug: string;
+  league_id: string;
+  competition_code: string;
+  start_date: Date | null;
 }
 
-function extractMatchesKC(
-  data: StandingsResponse,
-  tournament: Tournament,
-): ExtractedMatch[] {
-  const matches: ExtractedMatch[] = [];
+// --- 1. Découverte des tournois ---------------------------------------------
+async function discoverTournaments(leagues: League[]) {
+  await mapLimit(leagues, CONCURRENCY, async (league) => {
+    try {
+      const tournaments = await api.tournamentsForLeague(league.id);
+      for (const t of tournaments) {
+        const { rows } = await pool.query<{ inserted: boolean }>(
+          `INSERT INTO tournaments (id, slug, name, competition_code, league_id, start_date, end_date)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (id) DO UPDATE SET
+             slug = EXCLUDED.slug,
+             league_id = EXCLUDED.league_id,
+             start_date = EXCLUDED.start_date,
+             end_date = EXCLUDED.end_date
+           RETURNING (xmax = 0) AS inserted`,
+          [
+            t.id,
+            t.slug,
+            tournamentName(t.slug, league.competition_code),
+            league.competition_code,
+            league.id,
+            t.startDate,
+            t.endDate,
+          ],
+        );
+        if (rows[0]?.inserted) stats.tournamentsDiscovered++;
+      }
+    } catch (error) {
+      logError(`découverte des tournois de la ligue ${league.id}`, error);
+    }
+  });
+}
 
-  data.data?.standings?.forEach((standing) => {
-    standing.stages.forEach((stage) => {
-      stage.sections.forEach((section) => {
-        section.matches.forEach((match) => {
-          if (match.teams.length === 2) {
-            const kcTeam = match.teams.find((t) =>
-              KC_CODES.includes(t.code ?? ''),
-            );
-            const opponent = match.teams.find(
-              (t) => !KC_CODES.includes(t.code ?? ''),
-            );
+// --- 3. Calendrier : date officielle et format de chaque match ---------------
+async function loadSchedule(tournaments: TournamentRow[]) {
+  const byMatch = new Map<string, ScheduleEvent>();
+  const sinceByLeague = new Map<string, Date>();
+  for (const t of tournaments) {
+    const start = t.start_date ?? new Date('2024-01-01');
+    const current = sinceByLeague.get(t.league_id);
+    if (!current || start < current) sinceByLeague.set(t.league_id, start);
+  }
+  await mapLimit([...sinceByLeague], CONCURRENCY, async ([leagueId, since]) => {
+    try {
+      for (const event of await api.schedule(leagueId, since)) {
+        if (event.match) byMatch.set(event.match.id, event);
+      }
+    } catch (error) {
+      logError(`calendrier de la ligue ${leagueId}`, error);
+    }
+  });
+  return byMatch;
+}
 
-            if (kcTeam && opponent) {
-              matches.push({
-                id: match.id,
-                competition: tournament.competition_code,
-                tournamentId: tournament.id,
-                result: kcTeam.result?.outcome || null,
-                scoreKC: kcTeam.result?.gameWins || 0,
-                scoreOpps: opponent.result?.gameWins || 0,
-                opps: opponent.code || null,
-                kc_team: kcTeam.code || null,
-              });
-            }
-          }
-        });
-      });
-    });
+// --- 3-4. Détails et enregistrement d'un match --------------------------------
+async function saveMatch(
+  match: ExtractedMatch,
+  scheduled: ScheduleEvent | undefined,
+  knownDate: Date | null,
+) {
+  const details = await api.eventDetails(match.id);
+  const event = details.data.event;
+  const games = (event?.match?.games ?? []).filter(
+    (g) => g.state === 'completed',
+  );
+  const bestOf =
+    event?.match?.strategy?.count ?? scheduled?.match?.strategy?.count ?? null;
+
+  // Date : calendrier officiel > date déjà connue > 1re game > id + 1
+  let date: Date | null = scheduled ? new Date(scheduled.startTime) : null;
+  if (date) stats.datesFromSchedule++;
+  if (!date && !knownDate) {
+    const firstGame = games.sort((a, b) => a.number - b.number)[0];
+    if (firstGame) {
+      date = await api.gameStart(firstGame.id);
+      if (date) stats.datesFromLivestats++;
+    }
+    if (!date) {
+      // Dernier recours (matchs ≤ 2023, que l'API n'a plus en détail) :
+      // la 1re game porte souvent l'id du match + 1. Non garanti.
+      date = await api.gameStart((BigInt(match.id) + 1n).toString());
+      if (date) stats.datesGuessed++;
+    }
+  }
+
+  const nbGames = match.result ? match.scoreKC + match.scoreOpps : null;
+  const { rows } = await pool.query<{ inserted: boolean }>(
+    `INSERT INTO matches (id, competition, tournament_id, game, date, result, opps,
+                          nbgames, best_of, score_kc, score_opps, kc_team)
+     VALUES ($1, $2, $3, 'lol', $4, $5, $6, $7, $8, $9, $10, $11)
+     ON CONFLICT (id) DO UPDATE SET
+       competition = EXCLUDED.competition,
+       tournament_id = EXCLUDED.tournament_id,
+       date = COALESCE(EXCLUDED.date, matches.date),
+       result = EXCLUDED.result,
+       opps = EXCLUDED.opps,
+       nbgames = EXCLUDED.nbgames,
+       best_of = COALESCE(EXCLUDED.best_of, matches.best_of),
+       score_kc = EXCLUDED.score_kc,
+       score_opps = EXCLUDED.score_opps,
+       kc_team = EXCLUDED.kc_team
+     RETURNING (xmax = 0) AS inserted`,
+    [
+      match.id,
+      match.competition,
+      match.tournamentId,
+      date,
+      match.result,
+      match.opps,
+      nbGames,
+      bestOf,
+      match.scoreKC,
+      match.scoreOpps,
+      match.kc_team,
+    ],
+  );
+  if (rows[0]?.inserted) stats.inserted++;
+  else stats.updated++;
+
+  for (const game of games) {
+    await pool.query(
+      `INSERT INTO games (id, match_id, result) VALUES ($1, $2, NULL)
+       ON CONFLICT (id) DO UPDATE SET match_id = EXCLUDED.match_id`,
+      [game.id, match.id],
+    );
+    stats.games++;
+  }
+}
+
+// --- Programme principal ---------------------------------------------------------
+async function main() {
+  const started = Date.now();
+  const { rows: leagues } = await pool.query<League>(
+    `SELECT l.id, l.competition_code
+     FROM leagues l JOIN competitions c ON c.code = l.competition_code
+     WHERE c.game = 'lol'`,
+  );
+  await discoverTournaments(leagues);
+
+  // 2. Tournois à importer
+  const { rows: tournaments } = await pool.query<TournamentRow>(
+    `SELECT t.id, t.slug, t.league_id, t.competition_code, t.start_date
+     FROM tournaments t
+     WHERE t.league_id IS NOT NULL
+       AND (t.start_date IS NULL OR t.start_date <= current_date + 7)
+       AND ($1 OR t.last_imported_at IS NULL
+                OR t.end_date IS NULL
+                OR t.end_date >= current_date - $2::int)
+     ORDER BY t.start_date`,
+    [importAll, RECENT_DAYS],
+  );
+  console.log(
+    `${tournaments.length} tournoi(s) à importer${importAll ? ' (--all)' : ''}`,
+  );
+
+  const matchesByTournament = new Map<string, ExtractedMatch[]>();
+  await mapLimit(tournaments, CONCURRENCY, async (t) => {
+    try {
+      const matches = extractMatchesKC(await api.standings(t.id), t);
+      matchesByTournament.set(t.id, matches);
+      if (matches.length > 0) {
+        console.log(`  ${t.slug} : ${matches.length} match(s) KC`);
+      }
+    } catch (error) {
+      logError(`tournoi ${t.slug}`, error);
+    }
   });
 
-  return matches;
+  const allMatches = [...matchesByTournament.values()].flat();
+  const withMatches = tournaments.filter(
+    (t) => (matchesByTournament.get(t.id)?.length ?? 0) > 0,
+  );
+  const schedule = await loadSchedule(withMatches);
+
+  const { rows: known } = await pool.query<{ id: string; date: Date | null }>(
+    'SELECT id, date FROM matches WHERE id = ANY($1)',
+    [allMatches.map((m) => m.id)],
+  );
+  const knownDates = new Map(known.map((r) => [r.id, r.date]));
+
+  const failedTournaments = new Set<string>();
+  await mapLimit(allMatches, CONCURRENCY, async (match) => {
+    try {
+      await saveMatch(
+        match,
+        schedule.get(match.id),
+        knownDates.get(match.id) ?? null,
+      );
+    } catch (error) {
+      failedTournaments.add(match.tournamentId);
+      logError(`match ${match.id}`, error);
+    }
+  });
+
+  // Un tournoi n'est marqué importé que si tous ses matchs l'ont été
+  const done = [...matchesByTournament.keys()].filter(
+    (id) => !failedTournaments.has(id),
+  );
+  await pool.query(
+    'UPDATE tournaments SET last_imported_at = now() WHERE id = ANY($1)',
+    [done],
+  );
+  stats.tournamentsImported = done.length;
+
+  const s = stats;
+  console.log(`
+Bilan (${((Date.now() - started) / 1000).toFixed(1)} s)
+  tournois     ${s.tournamentsImported} importé(s), ${s.tournamentsDiscovered} nouveau(x) découvert(s)
+  matchs       ${s.inserted} ajouté(s), ${s.updated} mis à jour
+  games        ${s.games}
+  dates        ${s.datesFromSchedule} calendrier, ${s.datesFromLivestats} 1re game, ${s.datesGuessed} déduite(s) (id + 1)
+  erreurs      ${s.errors}`);
+  if (s.errors > 0) process.exitCode = 1;
 }
 
 try {
-  const allMatches: ExtractedMatch[] = [];
-
-  const { rows: tournaments } = await pool.query<Tournament>(
-    `SELECT t.id, t.competition_code
-     FROM tournaments t JOIN competitions c ON c.code = t.competition_code
-     WHERE c.game = 'lol'`,
-  );
-  if (tournaments.length === 0) {
-    console.warn('⚠️ Aucun tournoi trouvé en base (npm run db:migrate ?)');
-  }
-
-  for (const tournament of tournaments) {
-    const url = `${STANDINGS_URL}?hl=fr-FR&tournamentId=${tournament.id}`;
-    const res = await fetch(url, { headers });
-    const json = (await res.json()) as StandingsResponse;
-
-    const matches = extractMatchesKC(json, tournament);
-    console.log(`Tournoi ${tournament.id} => ${matches.length} matchs KC`);
-    allMatches.push(...matches);
-  }
-
-  // Insertion ou mise à jour des matchs (la date, remplie plus bas, n'est
-  // plus écrasée par NULL à chaque import)
-  for (const match of allMatches) {
-    await pool.query(
-      `INSERT INTO matches (id, competition, tournament_id, game, date, result, opps, nbgames, score_kc, score_opps, kc_team)
-       VALUES ($1, $2, $3, 'lol', NULL, $4, $5, NULL, $6, $7, $8)
-       ON CONFLICT (id) DO UPDATE SET
-         competition = EXCLUDED.competition,
-         tournament_id = EXCLUDED.tournament_id,
-         game = EXCLUDED.game,
-         result = EXCLUDED.result,
-         opps = EXCLUDED.opps,
-         score_kc = EXCLUDED.score_kc,
-         score_opps = EXCLUDED.score_opps,
-         kc_team = EXCLUDED.kc_team`,
-      [
-        match.id,
-        match.competition,
-        match.tournamentId,
-        match.result,
-        match.opps,
-        match.scoreKC,
-        match.scoreOpps,
-        match.kc_team,
-      ],
-    );
-  }
-
-  console.log('✅ Tous les matchs insérés ou mis à jour dans "matches"');
-
-  // Insertion ou mise à jour des games
-  for (const match of allMatches) {
-    const url = `${EVENT_DETAILS_URL}?hl=fr-FR&id=${match.id}`;
-    try {
-      const res = await fetch(url, { headers });
-      const json = (await res.json()) as {
-        data?: { event?: { match?: { games?: { id: string }[] } } };
-      };
-
-      const games = json?.data?.event?.match?.games || [];
-      // Id de la première game, qui sert à retrouver la date du match
-      let firstGameId = games.length > 0 ? games[0]!.id : null;
-      if (firstGameId === null) {
-        console.warn(
-          `⚠️ Aucun game trouvé pour le match ${match.id} (${match.competition})`,
-        );
-        firstGameId = (BigInt(match.id) + 1n).toString();
-      }
-      try {
-        const gameDetailsRes = await fetch(`${GAME_DETAILS_URL}${firstGameId}`);
-        const gameDetailsJson = (await gameDetailsRes.json()) as {
-          frames?: { rfc460Timestamp?: string }[];
-        };
-
-        const rawTimestamp = gameDetailsJson?.frames?.[0]?.rfc460Timestamp;
-        const date = rawTimestamp ? new Date(rawTimestamp) : null;
-
-        if (date) {
-          await pool.query('UPDATE matches SET date = $1 WHERE id = $2', [
-            date,
-            match.id,
-          ]);
-        }
-      } catch (error) {
-        console.error(
-          `❌ Erreur lors de la récupération des détails du jeu pour le match ${match.id}`,
-          error,
-        );
-      }
-
-      for (const game of games) {
-        await pool.query(
-          `INSERT INTO games (id, match_id, result)
-           VALUES ($1, $2, $3)
-           ON CONFLICT (id) DO UPDATE SET
-             match_id = EXCLUDED.match_id,
-             result = EXCLUDED.result`,
-          [game.id, match.id, null],
-        );
-      }
-
-      console.log(
-        `🕹️ ${games.length} games insérées ou mises à jour pour le match ${match.id} ${match.competition}`,
-      );
-    } catch (error) {
-      console.error(
-        `❌ Erreur lors de la récupération des games pour match ${match.id}`,
-        error,
-      );
-    }
-  }
-} catch (err) {
-  console.error('❌ Erreur dans le batch :', err);
+  await main();
+} catch (error) {
+  console.error(`❌ Import interrompu : ${(error as Error).message}`);
   process.exitCode = 1;
 } finally {
   await pool.end();
