@@ -3,9 +3,9 @@ const pool = require('./db');
 const cors = require('cors');
 
 const app = express();
-const port = 3000;
+const port = process.env.PORT || 3000;
 
-app.use(cors());
+app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:4200' }));
 app.use(express.json());
 app.get('/api/matches', async (req, res) => {
   try {

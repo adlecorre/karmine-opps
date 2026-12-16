@@ -3,7 +3,11 @@ const fetch = require("node-fetch").default;
 const { Client } = require("pg");
 const tournamentLoLConfig = require("./tournamentsLoLConfig");
 
-const API_KEY = "0TvQnueqKa5mxJntVWt0w4LpLfEkrV1Ta8rQBb9Z";
+const API_KEY = process.env.LOL_API_KEY;
+if (!API_KEY) {
+  console.error("❌ LOL_API_KEY manquante (voir backend/.env.example)");
+  process.exit(1);
+}
 const STANDINGS_URL =
   "https://esports-api.lolesports.com/persisted/gw/getStandings";
 const EVENT_DETAILS_URL =

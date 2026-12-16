@@ -3,7 +3,6 @@ import { ActivatedRoute } from '@angular/router';
 import { oppsConfig } from '../../config/opps.config';
 import { gameMappings } from '../../config/gameMapping'; // Importez le fichier de mappage
 import { animate, style, transition, trigger } from '@angular/animations';
-import { YouTubeService } from '../youtube.service';
 import { MatchService } from '../match.service';
 
 @Component({
@@ -34,7 +33,6 @@ export class OppsPageComponent implements OnInit {
 
   constructor(
     private readonly route: ActivatedRoute,
-    private readonly youtubeService: YouTubeService,
     private readonly matchService: MatchService
   ) {}
 
