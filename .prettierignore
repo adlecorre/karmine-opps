@@ -1,0 +1,6 @@
+package-lock.json
+**/dist
+**/coverage
+**/.angular
+**/node_modules
+*.md

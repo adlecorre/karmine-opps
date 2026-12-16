@@ -1,5 +1,4 @@
-require("dotenv").config();
-const fetch = require("node-fetch").default;
+require("dotenv").config({ path: require("node:path").join(__dirname, "..", ".env") });
 const { Client } = require("pg");
 const tournamentLoLConfig = require("./tournamentsLoLConfig");
 

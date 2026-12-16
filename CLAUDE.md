@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Karmine Versus Opps lists Karmine Corp's rivals ("opps") and the matches KC played against each one. UI text, comments and commit messages are in French.
 
-The repo has two independent npm projects, each with its own `package.json` and lockfile (no workspaces yet):
+The repo is an npm workspaces monorepo with a single root lockfile. Its workspaces are:
 - `backend/`: Node + Express 5 + PostgreSQL (`pg`), CommonJS, no build step
 - `frontend/`: Angular 16 (NgModule-based) + Angular Material
 
@@ -14,19 +14,21 @@ Branches: `main` is the current line of work. `v1` is the original front-only ve
 
 ## Commands
 
-Node version: see `.nvmrc`. Angular 16 itself only supports Node 16/18, so the frontend will not run on the pinned Node until the Angular upgrade is done.
+Node version: see `.nvmrc`. Run `npm install` once at the repo root; never install inside a workspace, since that would create a second lockfile.
 
-Backend (from `backend/`, after `npm install`). There are no npm scripts yet:
-- `node scripts/app.js`: REST API on `PORT` (default 3000)
-- `node scripts/fetch-kc-matchs.js`: imports KC matches from the LoL Esports API into Postgres (upserts, safe to re-run)
-- Config comes from a `.env` file, loaded by `dotenv` from the directory you run the command in. Copy `backend/.env.example` to create it. `.env` files are gitignored.
+From the repo root:
+- `npm run db:init`: applies `backend/db/schema.sql`. It is idempotent.
+- `npm run import`: imports KC matches from the LoL Esports API into Postgres. Rows are upserted, so it is safe to re-run.
+- `npm run start:api`: REST API on `PORT` (default 3000)
+- `npm run start:front`: dev server on http://localhost:4200. It expects the API at `http://localhost:3000` (hardcoded in `match.service.ts`).
+- `npm run build`: builds the frontend into `frontend/dist/karmine-versus-opps`
+- `npm run lint`: ESLint, backend only for now. The frontend gets ESLint after the Angular upgrade.
+- `npm run format` / `npm run format:check`: Prettier. CI fails on unformatted files.
+- Frontend tests: `npm test -w frontend` runs Karma/Jasmine; add `-- --include <spec path>` for a single spec. The specs are CLI-generated stubs and most of them fail, because providers are missing, so tests are not in CI yet.
 
-Frontend (from `frontend/`):
-- `npm start`: dev server on http://localhost:4200. It expects the API at `http://localhost:3000` (hardcoded in `match.service.ts`).
-- `npm run build`: build into `frontend/dist/karmine-versus-opps`
-- `npm test`: Karma/Jasmine tests; `ng test --include <spec path>` runs a single spec. The specs are CLI-generated stubs and most of them fail, because providers are missing.
+The backend always reads its config from `backend/.env`, whatever the current directory. Copy `backend/.env.example` to create it. `DATABASE_URL` points to a Neon Postgres database. `.env` files are gitignored.
 
-There is no linter and no CI yet.
+CI (`.github/workflows/ci.yml`) runs `npm ci`, then `format:check`, `lint` and `build`.
 
 ## Architecture
 
@@ -41,9 +43,7 @@ The data flows in one direction: LoL Esports API → import script → Postgres 
   - `GET /api/matches` returns all rows, newest first.
   - `GET /api/matches/:id/games` returns the games of one match.
   - CORS only accepts `CORS_ORIGIN`.
-- The SQL schema is not in the repo. The tables were created by hand. The columns used are:
-  - `matches`: `id`, `competition`, `date`, `result`, `opps`, `nbgames`, `score_kc`, `score_opps`, `kc_team`;
-  - `games`: `id`, `match_id`, `result`.
+- The schema is in `backend/db/schema.sql`, with two tables: `matches` and `games` (FK `match_id`). LoL Esports IDs are stored as `TEXT`, because they are too big for JS numbers.
 - Frontend:
   - `frontend/src/config/opps.config.ts` (opp name → `{ aliases, games }`) decides which rivals exist. The home page and the `/opps/:oppsName` routes are generated from it.
   - `OppsPageComponent` gets every match from `MatchService` and keeps the ones whose `opps` code contains one of the opp's aliases. Clicking a competition icon toggles its matches on and off.
