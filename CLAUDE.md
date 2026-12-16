@@ -8,7 +8,7 @@ Karmine Versus Opps lists Karmine Corp's rivals ("opps") and the matches KC play
 
 The repo is an npm workspaces monorepo with a single root lockfile. Its workspaces are:
 - `backend/`: Node + Express 5 + PostgreSQL (`pg`), CommonJS, no build step
-- `frontend/`: Angular 16 (NgModule-based) + Angular Material
+- `frontend/`: Angular 22 + Angular Material, TypeScript 6, built with `@angular/build:application` (esbuild). It is still NgModule-based: components are declared in `AppModule` with `standalone: false` and `ChangeDetectionStrategy.Eager`, which keeps the pre-v22 behavior. Templates use the `@if` / `@for` control flow.
 
 Branches: `main` is the current line of work. `v1` is the original front-only version, which called the LoL Esports API from the browser. Its history is unrelated to `main`. A staged modernization is in progress: tooling, an Angular upgrade, backend cleanup, multi-game support, then deployment.
 
@@ -21,10 +21,10 @@ From the repo root:
 - `npm run import`: imports KC matches from the LoL Esports API into Postgres. Rows are upserted, so it is safe to re-run.
 - `npm run start:api`: REST API on `PORT` (default 3000)
 - `npm run start:front`: dev server on http://localhost:4200. It expects the API at `http://localhost:3000` (hardcoded in `match.service.ts`).
-- `npm run build`: builds the frontend into `frontend/dist/karmine-versus-opps`
-- `npm run lint`: ESLint, backend only for now. The frontend gets ESLint after the Angular upgrade.
+- `npm run build`: builds the frontend. The static files to deploy end up in `frontend/dist/karmine-versus-opps/browser`.
+- `npm run lint`: ESLint, backend only for now. The frontend has no linter yet.
 - `npm run format` / `npm run format:check`: Prettier. CI fails on unformatted files.
-- Frontend tests: `npm test -w frontend` runs Karma/Jasmine; add `-- --include <spec path>` for a single spec. The specs are CLI-generated stubs and most of them fail, because providers are missing, so tests are not in CI yet.
+- Frontend tests: `npm test -w frontend -- --watch=false` runs Vitest with jsdom; add `--include <spec path>` for a single spec. The specs are CLI-generated stubs and most of them fail, because providers (router, HttpClient) are missing, so tests are not in CI yet.
 
 The backend always reads its config from `backend/.env`, whatever the current directory. Copy `backend/.env.example` to create it. `DATABASE_URL` points to a Neon Postgres database. `.env` files are gitignored.
 
