@@ -4,6 +4,7 @@
  * - light « Hybride » : bandeau bleu KC, page ivoire quadrillée de bleu ;
  * - dark « Nuit » : tout en bleu nuit, quadrillage ivoire discret.
  * L'orange ne sert qu'aux formes (contraste insuffisant pour du texte).
+ * Les victoires de KC (pastilles, grille, games) sont en bleu KC.
  */
 :root {
   --kc-blue: #0209fb;
@@ -11,6 +12,10 @@
   --ink: #0c0c10;
   --orange: #ff5a1f;
   --night: #0b0f3d;
+
+  /* Victoire de KC : toujours en bleu KC */
+  --win: var(--kc-blue);
+  --win-fg: var(--ivory);
 
   --font-display: 'Instrument Serif', Georgia, serif;
   --font-body: Inter, system-ui, sans-serif;

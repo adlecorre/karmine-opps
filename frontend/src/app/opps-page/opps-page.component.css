@@ -154,7 +154,8 @@
 }
 
 .cell.win {
-  background: var(--orange);
+  background: var(--win);
+  border-color: var(--win);
 }
 
 .legend .cell {
@@ -301,15 +302,18 @@
 }
 
 .pill.win {
-  background: var(--orange);
-  border-color: var(--orange);
-  color: var(--ink);
+  background: var(--win);
+  border-color: var(--win);
+  color: var(--win-fg);
 }
 
 .more {
   margin-top: 1rem;
 }
 
+/* Même liseré que le logo de l'Opp : contour bleu, plus épais en haut */
 .matches-panel {
-  border: 1.5px solid var(--kc-blue);
+  box-shadow:
+    inset 0 6px 0 var(--kc-blue),
+    0 0 0 1.5px var(--kc-blue);
 }

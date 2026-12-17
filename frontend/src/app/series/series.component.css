@@ -20,8 +20,8 @@
 
 /* Résultat de la game : fond teinté en plus de la pastille V/D */
 .game.won {
-  border-color: var(--orange);
-  background: rgb(255 90 31 / 12%);
+  border-color: var(--win);
+  background: rgb(2 9 251 / 8%);
 }
 
 .game.lost {
@@ -118,9 +118,9 @@
 }
 
 .pill.win {
-  background: var(--orange);
-  border-color: var(--orange);
-  color: var(--ink);
+  background: var(--win);
+  border-color: var(--win);
+  color: var(--win-fg);
 }
 
 .pill.unknown {
