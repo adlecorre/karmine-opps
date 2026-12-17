@@ -29,6 +29,7 @@ import {
 } from './lol/extract.ts';
 import { MISSING_GAMES } from './lol/missing-games.ts';
 import { mapLimit } from './pool-limit.ts';
+import { stageLabel } from './stage.ts';
 import { officialCandidates, type OfficialVod } from './vods/matching.ts';
 import { applyOfficialVods } from './vods/official.ts';
 
@@ -75,6 +76,21 @@ interface TournamentRow {
 }
 
 // --- 1. Découverte des tournois ---------------------------------------------
+/** Libellé court des tournois qui n'en ont pas encore (tous jeux) */
+async function fillStageLabels() {
+  const { rows } = await pool.query<{
+    id: string;
+    name: string;
+    competition_code: string;
+  }>('SELECT id, name, competition_code FROM tournaments WHERE label IS NULL');
+  for (const t of rows) {
+    await pool.query('UPDATE tournaments SET label = $2 WHERE id = $1', [
+      t.id,
+      stageLabel(t.name, t.competition_code),
+    ]);
+  }
+}
+
 async function discoverTournaments(leagues: League[]) {
   await mapLimit(leagues, CONCURRENCY, async (league) => {
     try {
@@ -165,8 +181,9 @@ async function saveMatch(
   const nbGames = match.result ? match.scoreKC + match.scoreOpps : null;
   const { rows } = await pool.query<{ inserted: boolean }>(
     `INSERT INTO matches (id, competition, tournament_id, game, date, result, opps,
-                          nbgames, best_of, score_kc, score_opps, kc_team, opps_name)
-     VALUES ($1, $2, $3, 'lol', $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                          nbgames, best_of, score_kc, score_opps, kc_team, opps_name,
+                          block)
+     VALUES ($1, $2, $3, 'lol', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (id) DO UPDATE SET
        competition = EXCLUDED.competition,
        tournament_id = EXCLUDED.tournament_id,
@@ -178,7 +195,8 @@ async function saveMatch(
        score_kc = EXCLUDED.score_kc,
        score_opps = EXCLUDED.score_opps,
        kc_team = EXCLUDED.kc_team,
-       opps_name = COALESCE(EXCLUDED.opps_name, matches.opps_name)
+       opps_name = COALESCE(EXCLUDED.opps_name, matches.opps_name),
+       block = COALESCE(EXCLUDED.block, matches.block)
      RETURNING (xmax = 0) AS inserted`,
     [
       match.id,
@@ -193,6 +211,7 @@ async function saveMatch(
       match.scoreOpps,
       match.kc_team,
       match.oppName,
+      scheduled?.blockName?.trim() || null,
     ],
   );
   if (rows[0]?.inserted) stats.inserted++;
@@ -367,11 +386,13 @@ export async function importLol(): Promise<number> {
      WHERE c.game = 'lol'`,
   );
   await discoverTournaments(leagues);
+  await fillStageLabels();
 
   // 2. Tournois à importer
   const { rows: tournaments } = await pool.query<TournamentRow>(
     `SELECT t.id, t.slug, t.league_id, t.competition_code, t.start_date
      FROM tournaments t
+     JOIN competitions c ON c.code = t.competition_code AND c.game = 'lol'
      WHERE t.league_id IS NOT NULL
        AND (t.start_date IS NULL OR t.start_date <= current_date + 7)
        AND ($1 OR t.last_imported_at IS NULL

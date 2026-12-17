@@ -20,7 +20,9 @@
       [class.lost]="game.kc_won === false"
       [attr.aria-label]="'Game ' + (game.number ?? '')"
     >
-      <span class="game-number num">G{{ game.number ?? '?' }}</span>
+      <span class="game-number num"
+        >{{ sport() === 'val' ? 'Map ' : 'G' }}{{ game.number ?? '?' }}</span
+      >
       @if (game.kc_won === true) {
         <span class="res win" aria-label="Game gagnée">V</span>
       } @else if (game.kc_won === false) {

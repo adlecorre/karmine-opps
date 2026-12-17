@@ -79,6 +79,8 @@ export interface ScheduleEvent {
   startTime: string;
   state: string;
   type?: string;
+  /** Phase dans le tournoi, ex. 'Semaine 3', 'Play-offs' */
+  blockName?: string;
   match?: { id: string; strategy?: { count?: number }; teams?: ApiTeam[] };
 }
 
@@ -91,6 +93,7 @@ interface ScheduleResponse {
 export interface EventDetailsResponse {
   data: {
     event: {
+      tournament?: { id: string };
       match?: {
         strategy?: { count?: number };
         teams?: { id: string; code?: string; name?: string }[];
@@ -113,6 +116,7 @@ export interface ApiVod {
   provider: string;
   offset?: number;
   startMillis?: number;
+  endMillis?: number;
 }
 
 export interface GamesResponse {
@@ -209,10 +213,27 @@ function createEsportsClient(
  * ni getGames ; le calendrier et le détail des matchs suffisent.
  */
 export function createValApi(apiKey: string) {
-  const { eventDetails, schedule } = createEsportsClient(VAL_API, apiKey, {
+  const { get, eventDetails, schedule } = createEsportsClient(VAL_API, apiKey, {
     sport: 'val',
   });
-  return { eventDetails, schedule };
+  return {
+    eventDetails,
+    schedule,
+    /** Nom et dates d'un tournoi (getStandings accepte tournamentId) */
+    async tournament(tournamentId: string) {
+      const r = await get<{
+        data?: {
+          standings?: {
+            name: string;
+            slug: string;
+            startTime?: string;
+            endTime?: string;
+          }[];
+        };
+      }>('getStandings', { tournamentId });
+      return r.data?.standings?.[0] ?? null;
+    },
+  };
 }
 
 export function createLolApi(apiKey: string) {

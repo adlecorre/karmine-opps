@@ -117,6 +117,7 @@ export async function getOppMatches(
     // LoL, ou VOD de chaque map d'une série Valorant)
     `SELECT m.id, m.competition, m.game, m.date, m.result, m.opps, m.nbgames,
             m.best_of, m.score_kc, m.score_opps, m.kc_team,
+            NULLIF(concat_ws(' · ', NULLIF(t.label, ''), m.block), '') AS stage,
             EXISTS (SELECT 1 FROM games g
                     WHERE g.match_id = m.id
                       AND (g.participants IS NOT NULL
@@ -127,6 +128,7 @@ export async function getOppMatches(
              WHERE g.match_id = m.id AND g.vod_youtube_id IS NOT NULL
              ORDER BY g.number NULLS LAST, g.id LIMIT 1) AS vod_official
      FROM matches m JOIN opp_codes c ON c.code = m.opps
+     LEFT JOIN tournaments t ON t.id = m.tournament_id
      WHERE c.opp_slug = $1
        AND ($2::text IS NULL OR m.game = $2)
        AND ($3::text IS NULL OR m.competition = $3)

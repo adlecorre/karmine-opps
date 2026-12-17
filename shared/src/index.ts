@@ -6,6 +6,8 @@ export type MatchResult = 'win' | 'loss';
 export interface Match {
   id: string;
   competition: string;
+  /** Étape : tournoi et phase, ex. 'Summer · Play-offs', 'Split 2 · Semaine 3' */
+  stage: string | null;
   /** Date ISO 8601, null si inconnue */
   date: string | null;
   result: MatchResult | null;

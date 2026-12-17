@@ -9,7 +9,7 @@ import { API_URL } from '../api';
  * cache par le navigateur, l'incrémenter force le rechargement de toutes
  * les séries quand leur contenu change (nouveau champ, correction…).
  */
-const GAMES_DATA_VERSION = 5;
+const GAMES_DATA_VERSION = 6;
 
 /**
  * Games d'une série, chargées à la première ouverture puis gardées en

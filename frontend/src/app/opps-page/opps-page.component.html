@@ -160,7 +160,12 @@
             <span class="num date">{{
               m.date ? (m.date | date: 'dd.MM.yyyy') : 'Date inconnue'
             }}</span>
-            <span class="comp">{{ m.competition }}</span>
+            <span class="comp"
+              >{{ m.competition }}
+              @if (m.stage) {
+                <small class="stage" [title]="m.stage">{{ m.stage }}</small>
+              }
+            </span>
             <span class="teams"
               ><span class="kc-team">{{ m.kc_team ?? 'KC' }}</span>
               <span class="vs">vs</span> {{ m.opps }}</span

@@ -4,16 +4,23 @@
 // 1. Lit le calendrier de chaque ligue suivie (table leagues, jeu 'val'),
 //    en remontant jusqu'à 14 jours avant le passage précédent (--all : tout)
 // 2. Enregistre les matchs de KC, KCBS et KCGC
-// 3. Lit le détail (maps, côtés, VODs) d'un match terminé une seule fois,
-//    puis seulement s'il est récent (VODs publiées après coup) ou si sa VOD
-//    a disparu : l'appel coûte une requête par match
+// 3. Lit le détail (tournoi, maps, côtés, VODs) d'un match terminé une seule
+//    fois, puis seulement s'il est récent (VODs publiées après coup) ou si sa
+//    VOD a disparu : l'appel coûte une requête par match. Le nom d'un
+//    tournoi n'est demandé qu'une fois (getStandings)
 // 4. VOD officielle de chaque map, vérifiée en ligne
 // 5. Affiche un bilan et renvoie le nombre d'erreurs
 import { config } from '../config.ts';
 import { pool } from '../db/pool.ts';
 import { createValApi, FatalApiError } from './lol/api.ts';
 import { mapLimit } from './pool-limit.ts';
-import { extractValMatches, kcTeamOf, type ValMatch } from './val/extract.ts';
+import { stageLabel } from './stage.ts';
+import {
+  extractValMatches,
+  kcTeamOf,
+  mapDuration,
+  type ValMatch,
+} from './val/extract.ts';
 import { officialCandidates, type OfficialVod } from './vods/matching.ts';
 import { applyOfficialVods, checkOnline } from './vods/official.ts';
 
@@ -82,8 +89,9 @@ export async function importVal(): Promise<number> {
     try {
       const { rows } = await pool.query<{ inserted: boolean }>(
         `INSERT INTO matches (id, competition, game, date, result, opps, nbgames,
-                              best_of, score_kc, score_opps, kc_team, opps_name)
-         VALUES ($1, $2, 'val', $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                              best_of, score_kc, score_opps, kc_team, opps_name,
+                              block)
+         VALUES ($1, $2, 'val', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          ON CONFLICT (id) DO UPDATE SET
            competition = EXCLUDED.competition,
            date = EXCLUDED.date,
@@ -94,7 +102,8 @@ export async function importVal(): Promise<number> {
            score_kc = EXCLUDED.score_kc,
            score_opps = EXCLUDED.score_opps,
            kc_team = EXCLUDED.kc_team,
-           opps_name = COALESCE(EXCLUDED.opps_name, matches.opps_name)
+           opps_name = COALESCE(EXCLUDED.opps_name, matches.opps_name),
+           block = COALESCE(EXCLUDED.block, matches.block)
          RETURNING (xmax = 0) AS inserted`,
         [
           m.id,
@@ -108,6 +117,7 @@ export async function importVal(): Promise<number> {
           m.scoreOpps,
           m.kcTeam,
           m.oppName,
+          m.block,
         ],
       );
       if (rows[0]?.inserted) stats.inserted++;
@@ -139,18 +149,69 @@ export async function importVal(): Promise<number> {
       offline.add(g.match_id);
   });
 
-  const { rows: toDetail } = await pool.query<{ id: string }>(
-    `SELECT id FROM matches
+  const { rows: toDetail } = await pool.query<{
+    id: string;
+    competition: string;
+  }>(
+    `SELECT m.id, m.competition FROM matches m
      WHERE game = 'val' AND result IS NOT NULL
-       AND ($1 OR details_fetched_at IS NULL
+       AND ($1 OR details_fetched_at IS NULL OR tournament_id IS NULL
                OR date > now() - make_interval(days => $2)
                OR id = ANY($3))`,
     [importAll, RECENT_DAYS, [...offline]],
   );
+  // Tournois : un appel par tournoi encore inconnu, partagé entre ses matchs
+  const { rows: known } = await pool.query<{ id: string }>(
+    `SELECT t.id FROM tournaments t
+     JOIN competitions c ON c.code = t.competition_code WHERE c.game = 'val'`,
+  );
+  const tournaments = new Map<string, Promise<boolean>>(
+    known.map((t) => [t.id, Promise.resolve(true)]),
+  );
+  const ensureTournament = (tournamentId: string, competition: string) => {
+    let saved = tournaments.get(tournamentId);
+    if (!saved) {
+      saved = (async () => {
+        const t = await api.tournament(tournamentId);
+        if (!t) return false;
+        // Le slug est plus régulier que le nom traduit (« Segment 2 de 2025 »)
+        const label =
+          stageLabel(t.slug, competition) || stageLabel(t.name, competition);
+        await pool.query(
+          `INSERT INTO tournaments (id, slug, name, competition_code, league_id,
+                                   start_date, end_date, label)
+           VALUES ($1, $2, $3, $4,
+                   (SELECT id FROM leagues WHERE competition_code = $4 LIMIT 1),
+                   $5, $6, $7)
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            tournamentId,
+            t.slug,
+            t.name,
+            competition,
+            t.startTime?.slice(0, 10) ?? null,
+            t.endTime?.slice(0, 10) ?? null,
+            label,
+          ],
+        );
+        return true;
+      })();
+      tournaments.set(tournamentId, saved);
+    }
+    return saved;
+  };
+
   const candidates = new Map<string, OfficialVod[]>();
-  await mapLimit(toDetail, CONCURRENCY, async ({ id }) => {
+  await mapLimit(toDetail, CONCURRENCY, async ({ id, competition }) => {
     try {
       const details = await api.eventDetails(id);
+      const tournamentId = details.data.event?.tournament?.id;
+      if (tournamentId && (await ensureTournament(tournamentId, competition))) {
+        await pool.query(
+          'UPDATE matches SET tournament_id = $2 WHERE id = $1',
+          [id, tournamentId],
+        );
+      }
       const match = details.data.event?.match;
       const games = (match?.games ?? []).filter((g) => g.state === 'completed');
       const kcTeamId = match?.teams?.find((t) => kcTeamOf(t))?.id ?? null;
@@ -164,13 +225,14 @@ export async function importVal(): Promise<number> {
         const kcSide = game.teams?.find((t) => t.id === kcTeamId)?.side ?? null;
         await pool.query(
           `INSERT INTO games (id, match_id, number, kc_team_id, kc_side,
-                              details_fetched_at)
-           VALUES ($1, $2, $3, $4, $5, now())
+                              duration_s, details_fetched_at)
+           VALUES ($1, $2, $3, $4, $5, $6, now())
            ON CONFLICT (id) DO UPDATE SET
              number = EXCLUDED.number,
              kc_team_id = EXCLUDED.kc_team_id,
-             kc_side = EXCLUDED.kc_side`,
-          [game.id, id, game.number, kcTeamId, kcSide],
+             kc_side = EXCLUDED.kc_side,
+             duration_s = COALESCE(EXCLUDED.duration_s, games.duration_s)`,
+          [game.id, id, game.number, kcTeamId, kcSide, mapDuration(game.vods)],
         );
         candidates.set(game.id, officialCandidates(game.vods));
         stats.maps++;

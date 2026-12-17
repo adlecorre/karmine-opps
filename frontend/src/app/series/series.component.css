@@ -16,7 +16,7 @@
 }
 
 .game-number {
-  width: 1.75rem;
+  min-width: 1.75rem;
   color: var(--panel-muted);
   font-size: 0.75rem;
   font-weight: 600;

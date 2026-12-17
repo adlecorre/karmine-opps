@@ -257,7 +257,7 @@
 
 .match {
   display: grid;
-  grid-template-columns: 24px 6.25rem 6.5rem 1fr 4.5rem 2.5rem auto 36px;
+  grid-template-columns: 24px 6.25rem 11rem 1fr 4.5rem 2.5rem auto 36px;
   align-items: center;
   gap: 1rem;
   padding: 0.625rem 1.75rem;
@@ -296,8 +296,21 @@
 }
 
 .comp {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   font-size: 0.8125rem;
   font-weight: 600;
+}
+
+/* Tournoi et phase, sous la compétition */
+.stage {
+  overflow: hidden;
+  color: var(--panel-muted);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kc-team {
@@ -429,9 +442,13 @@ app-series {
   .date {
     grid-area: date;
   }
+  /* Sur la ligne de la date, sans élargir la colonne du score */
   .comp {
-    grid-area: comp;
+    grid-column: 2 / 4;
+    grid-row: 1;
     justify-self: end;
+    align-items: flex-end;
+    max-width: 10rem;
   }
   .teams {
     grid-area: teams;
