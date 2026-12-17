@@ -47,6 +47,7 @@ export async function fetchJson<T>(
 // --- Types des réponses (seulement les champs utilisés) ---
 
 export interface ApiTeam {
+  id?: string;
   code?: string;
   result?: { outcome?: 'win' | 'loss' | null; gameWins?: number };
 }

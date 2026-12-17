@@ -38,7 +38,9 @@ Voir [RAF.md](RAF.md).
 
 ## Crédits
 
-- Données : API LoL Esports (non officielle) et YouTube.
+- Données : API LoL Esports (non officielle) et YouTube. Deux games absentes
+  de l'API (EMEA Masters 2022) viennent de [Leaguepedia](https://lol.fandom.com),
+  sous licence [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 - <a target="_blank" href="https://icons8.com/icon/Vg63URCXiYXv/rocket-league">Rocket League</a>
   icône par <a target="_blank" href="https://icons8.com">Icons8</a>.
 - Les logos et noms d'équipes appartiennent à leurs propriétaires respectifs.

@@ -21,6 +21,9 @@ export interface ExtractedMatch {
   scoreOpps: number;
   opps: string;
   kc_team: string;
+  /** Ids LoL Esports des deux équipes : ceux du flux livestats */
+  kcTeamId: string | null;
+  oppTeamId: string | null;
 }
 
 const isKC = (t: ApiTeam) => KC_CODES.includes(t.code ?? '');
@@ -52,6 +55,8 @@ export function extractMatchesKC(
             scoreOpps: opponent.result?.gameWins ?? 0,
             opps: opponent.code,
             kc_team: kcTeam.code,
+            kcTeamId: kcTeam.id ?? null,
+            oppTeamId: opponent.id ?? null,
           });
         }
       }
@@ -59,6 +64,24 @@ export function extractMatchesKC(
   }
 
   return [...matches.values()];
+}
+
+/**
+ * Une game du flux livestats appartient au match si ses deux équipes sont
+ * exactement celles du match (les tags des joueurs ne suivent pas toujours
+ * le code de l'équipe, et les ids voisins mènent à d'autres matchs).
+ */
+export function isGameOfMatch(
+  window: LivestatsResponse | null,
+  match: { kcTeamId: string | null; oppTeamId: string | null },
+): boolean {
+  const meta = window?.gameMetadata;
+  if (!meta || !match.kcTeamId || !match.oppTeamId) return false;
+  const ids = [
+    meta.blueTeamMetadata?.esportsTeamId,
+    meta.redTeamMetadata?.esportsTeamId,
+  ];
+  return ids.includes(match.kcTeamId) && ids.includes(match.oppTeamId);
 }
 
 /** 'lfl_summer_2025' + 'LFL' → 'LFL Summer 2025' */

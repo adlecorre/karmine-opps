@@ -27,7 +27,10 @@ export interface GameForResult {
 /** Netteté de la déduction : 0 si on ne sait rien. */
 function confidence(g: GameForResult): number {
   const s = g.final_stats;
-  if (!g.winner_side || !g.kc_side || !s) return 0;
+  if (!g.winner_side || !g.kc_side) return 0;
+  // Vainqueur sans stats de fin : game complétée à la main depuis une source
+  // qui donne le résultat officiel (missing-games.ts), donc sûr
+  if (!s) return 100;
   return (
     Math.abs(s.blue.towers - s.red.towers) +
     2 * Math.abs(s.blue.inhibitors - s.red.inhibitors) +

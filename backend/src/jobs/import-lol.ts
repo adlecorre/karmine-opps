@@ -7,8 +7,10 @@
 // 3. Les complète : date officielle (getSchedule), format BO et games
 //    (getEventDetails), date de la 1re game en secours (livestats)
 // 4. Enregistre le tout
+//    Matchs ≤ 2023 : leurs games sont retrouvées dans le flux livestats
 // 5. Complète une seule fois chaque game terminée : patch et champions
-//    (livestats), y compris celles importées lors des passages précédents
+//    (livestats), y compris celles importées lors des passages précédents ;
+//    ajoute les games absentes de l'API (missing-games.ts)
 // 6. Affiche un bilan ; code de sortie 1 en cas d'erreur
 import { config } from '../config.ts';
 import { pool } from '../db/pool.ts';
@@ -17,12 +19,14 @@ import {
   extractMatchesKC,
   extractParticipants,
   gameEnd,
+  isGameOfMatch,
   sideOf,
   KC_CODES,
   shortPatch,
   tournamentName,
   type ExtractedMatch,
 } from './lol/extract.ts';
+import { MISSING_GAMES } from './lol/missing-games.ts';
 import { mapLimit } from './lol/pool-limit.ts';
 
 const RECENT_DAYS = 14; // un tournoi fini depuis moins longtemps est réimporté
@@ -41,6 +45,8 @@ const stats = {
   inserted: 0,
   updated: 0,
   games: 0,
+  oldGames: 0,
+  missingGames: 0,
   gameDetails: 0,
   gameDetailsMissing: 0,
   datesFromSchedule: 0,
@@ -211,6 +217,63 @@ async function saveMatch(
     );
     stats.games++;
   }
+
+  if (!event?.match && nbGames) await findOldGames(match, nbGames);
+}
+
+// Matchs ≤ 2023 : getEventDetails ne les connaît plus, mais leurs games ont
+// les ids qui suivent celui du match (id + 1, + 2…) et sont encore dans le flux
+// livestats. Une game est retenue si ses deux équipes sont celles du match.
+// Mesuré sur 2021-2023 : toutes trouvées entre id + 1 et id + nbgames + 2.
+async function findOldGames(match: ExtractedMatch, nbGames: number) {
+  const { rows } = await pool.query<{ n: number }>(
+    'SELECT count(*)::int AS n FROM games WHERE match_id = $1',
+    [match.id],
+  );
+  if ((rows[0]?.n ?? 0) >= nbGames) return; // déjà retrouvées
+  let number = 0;
+  for (let k = 1n; k <= BigInt(nbGames + 2) && number < nbGames; k++) {
+    const id = (BigInt(match.id) + k).toString();
+    if (!isGameOfMatch(await api.gameWindow(id), match)) continue;
+    number++;
+    await pool.query(
+      `INSERT INTO games (id, match_id, number, kc_team_id)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET
+         match_id = EXCLUDED.match_id,
+         number = EXCLUDED.number,
+         kc_team_id = EXCLUDED.kc_team_id`,
+      [id, match.id, number, match.kcTeamId],
+    );
+    stats.games++;
+    stats.oldGames++;
+  }
+}
+
+// Games absentes de l'API LoL Esports, complétées depuis une autre source
+// (voir missing-games.ts). Ajoutées seulement si leur match est en base.
+async function addMissingGames() {
+  for (const g of MISSING_GAMES) {
+    const { rowCount } = await pool.query(
+      `INSERT INTO games (id, match_id, number, kc_team_id, kc_side, patch,
+                          participants, winner_side, duration_s, details_fetched_at)
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, now()
+       WHERE EXISTS (SELECT 1 FROM matches WHERE id = $2)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        g.id,
+        g.matchId,
+        g.number,
+        g.kcTeamId,
+        g.kcSide,
+        g.patch,
+        JSON.stringify(g.participants),
+        g.winnerSide,
+        g.durationS,
+      ],
+    );
+    stats.missingGames += rowCount ?? 0;
+  }
 }
 
 // --- 5. Détail des games (une seule fois par game) -------------------------------
@@ -329,6 +392,7 @@ async function main() {
   );
   stats.tournamentsImported = done.length;
 
+  await addMissingGames();
   await fetchGameDetails();
 
   const s = stats;
@@ -336,7 +400,7 @@ async function main() {
 Bilan (${((Date.now() - started) / 1000).toFixed(1)} s)
   tournois     ${s.tournamentsImported} importé(s), ${s.tournamentsDiscovered} nouveau(x) découvert(s)
   matchs       ${s.inserted} ajouté(s), ${s.updated} mis à jour
-  games        ${s.games} ; détail : ${s.gameDetails} complétée(s), ${s.gameDetailsMissing} sans données
+  games        ${s.games} (dont ${s.oldGames} retrouvée(s) avant 2024, ${s.missingGames} complétée(s) à la main) ; détail : ${s.gameDetails} complétée(s), ${s.gameDetailsMissing} sans données
   dates        ${s.datesFromSchedule} calendrier, ${s.datesFromLivestats} 1re game, ${s.datesGuessed} déduite(s) (id + 1)
   erreurs      ${s.errors}`);
   if (s.errors > 0) process.exitCode = 1;
