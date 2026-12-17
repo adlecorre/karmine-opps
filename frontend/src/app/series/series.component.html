@@ -12,21 +12,16 @@
 } @else {
   @for (game of games.value(); track game.id) {
     <section class="game" [attr.aria-label]="'Game ' + (game.number ?? '')">
-      <header class="game-head mono">
-        <span class="game-number">Game {{ game.number ?? '?' }}</span>
-        @if (game.kc_side) {
-          <span class="side" [class.blue]="game.kc_side === 'blue'"
-            >{{ kcTeam() ?? 'KC' }} côté
-            {{ game.kc_side === 'blue' ? 'bleu' : 'rouge' }}</span
-          >
-        }
-        @if (game.patch) {
-          <span class="patch">Patch {{ game.patch }}</span>
-        }
-      </header>
+      <span class="game-number mono">G{{ game.number ?? '?' }}</span>
       @if (game.kc && game.opp) {
-        <div class="teams">
-          <span class="team mono">{{ kcTeam() ?? 'KC' }}</span>
+        <!-- Le liseré de chaque équipe indique son côté (bleu ou rouge) -->
+        <div class="team" [class]="game.kc_side">
+          <span class="team-name mono"
+            >{{ kcTeam() ?? 'KC'
+            }}<span class="sr-only">
+              côté {{ sideLabel(game.kc_side) }}</span
+            ></span
+          >
           <div class="picks">
             @for (p of game.kc; track p.role) {
               <app-champion-icon
@@ -36,7 +31,15 @@
               />
             }
           </div>
-          <span class="team mono">{{ opp() }}</span>
+        </div>
+        <span class="vs" aria-hidden="true">vs</span>
+        <div class="team" [class]="otherSide(game.kc_side)">
+          <span class="team-name mono"
+            >{{ opp()
+            }}<span class="sr-only">
+              côté {{ sideLabel(otherSide(game.kc_side)) }}</span
+            ></span
+          >
           <div class="picks">
             @for (p of game.opp; track p.role) {
               <app-champion-icon
@@ -50,8 +53,17 @@
       } @else {
         <p class="none">Compositions indisponibles pour cette game.</p>
       }
+      @if (game.patch) {
+        <span class="patch mono">{{ game.patch }}</span>
+      }
     </section>
   } @empty {
     <p class="state">Pas de détail disponible pour ce match.</p>
+  }
+  @if (games.value()?.length) {
+    <p class="legend mono" aria-hidden="true">
+      <span class="swatch blue"></span>côté bleu
+      <span class="swatch red"></span>côté rouge
+    </p>
   }
 }

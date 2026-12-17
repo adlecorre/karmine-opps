@@ -1,5 +1,6 @@
 import { Component, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import type { Side } from '@karmine/shared';
 import { ChampionIconComponent } from './champion-icon.component';
 import { GamesService } from './games.service';
 
@@ -21,4 +22,12 @@ export class SeriesComponent {
     params: () => this.matchId(),
     stream: ({ params }) => this.gamesService.games(params),
   });
+
+  protected otherSide(side: Side | null): Side | null {
+    return side && (side === 'blue' ? 'red' : 'blue');
+  }
+
+  protected sideLabel(side: Side | null): string {
+    return side === 'blue' ? 'bleu' : side === 'red' ? 'rouge' : 'inconnu';
+  }
 }
