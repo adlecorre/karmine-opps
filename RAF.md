@@ -5,6 +5,9 @@
 - [ ] **Détail des games** : la série se déplie déjà avec les champions de
       chaque game. Reste à choisir les données à afficher en priorité
       (vainqueur de chaque game, durée, joueurs, stats…).
+- [ ] **Affichage LoL des games** : côté bleu à gauche, côté rouge à droite
+      (comme sur la map et les retransmissions), au lieu de KC toujours à
+      gauche.
 - [ ] **Multi-jeux (étape 5b)** : Valorant et Rocket League. Choisir d'abord la
       source de données (Liquipedia, PandaScore, vlr.gg…).
 
