@@ -40,6 +40,8 @@ export interface MatchForReplay {
   id: string;
   date: Date;
   kc_team: string;
+  /** Code de la compétition, ex. 'LEC', 'LFL' */
+  competition: string;
   opps: string;
   opps_name: string | null;
 }
@@ -76,6 +78,10 @@ const OTHER_GAMES = [
   'div2',
   'div2lol',
   'highlights',
+  // Contenus autour d'un match, pas le match
+  'debrief',
+  'showmatch',
+  'react',
 ];
 
 // Anciens noms et surnoms que l'API ne connaît pas
@@ -86,6 +92,7 @@ const ALIASES: Record<string, string[]> = {
   BAR: ['fcbesports', 'fcb'],
   AGAL: ['anyone s legend', 'anyones legend'],
   GX: ['giant x'],
+  GL: ['gamersorigin', 'gamers origin'],
 };
 
 // Mots trop courants pour désigner une équipe à eux seuls
@@ -145,10 +152,11 @@ function isReplayOf(title: string, m: MatchForReplay): boolean {
   // Les titres disent souvent « Karmine Corp » même pour KCB ; « Blue » en
   // revanche ne désigne que KCB
   if (blue && m.kc_team !== 'KCB') return false;
-  // La compétition dans le titre tranche entre KC (LEC) et KCB (LFL, Masters)
+  // La compétition du titre doit coller à celle du match : LEC d'un côté,
+  // LFL / Masters de l'autre (KC jouait en LFL en 2021, KCB depuis)
   const academy = /\b(lfl|masters|emeamasters|eumasters)\b/.test(t);
-  const lec = t.includes(' lec ') && !t.includes(' versus ');
-  if (m.kc_team === 'KCB' ? lec : academy) return false;
+  const lec = t.includes(' lec ');
+  if (m.competition === 'LEC' ? academy : lec) return false;
   const variants = [
     ...oppVariants(m.opps, m.opps_name),
     ...(ALIASES[m.opps] ?? []).map((a) => ` ${a} `),

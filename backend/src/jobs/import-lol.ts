@@ -34,6 +34,7 @@ import { mapLimit } from './lol/pool-limit.ts';
 import {
   findKcReplays,
   officialCandidates,
+  type ChannelVideo,
   type MatchForReplay,
   type OfficialVod,
 } from './lol/vods.ts';
@@ -41,7 +42,16 @@ import { isVideoOnline, listUploads, youtubeUrl } from './lol/youtube.ts';
 
 const RECENT_DAYS = 14; // un tournoi fini depuis moins longtemps est réimporté
 const CONCURRENCY = 4;
-const KC_REPLAY_CHANNEL = 'UCApmTE4So9oX7sPkDGgSpFQ'; // @KarmineCorpVOD
+// Chaînes de replays, de la plus fiable à la moins : Karmine Corp Replay
+// (depuis février 2023), puis Kameto pour les matchs d'avant (2021 : LFL)
+const REPLAY_CHANNELS = [
+  { id: 'UCApmTE4So9oX7sPkDGgSpFQ', name: 'Karmine Corp Replay' }, // @KarmineCorpVOD
+  {
+    id: 'UCiRDO4sVx9dsyMm9F7eWMvw', // @KametoYTB : surtout autre chose
+    name: 'Kameto - Replays et VODs',
+    before: new Date('2023-01-01'),
+  },
+];
 
 if (!config.LOL_API_KEY) {
   console.error('❌ LOL_API_KEY manquante (voir backend/.env.example)');
@@ -412,18 +422,27 @@ async function updateKcReplays() {
     console.log('YOUTUBE_API_KEY absente : replays KC non mis à jour');
     return;
   }
-  let videos;
-  try {
-    videos = await listUploads(KC_REPLAY_CHANNEL, config.YOUTUBE_API_KEY);
-  } catch (error) {
-    logError('chaîne Karmine Corp Replay', error);
-    return;
-  }
   const { rows: matches } = await pool.query<MatchForReplay>(
-    `SELECT id, date, kc_team, opps, opps_name FROM matches
+    `SELECT id, date, kc_team, competition, opps, opps_name FROM matches
      WHERE game = 'lol' AND result IS NOT NULL AND date IS NOT NULL`,
   );
-  const replays = findKcReplays(matches, videos);
+  const replays = new Map<string, ChannelVideo>();
+  for (const channel of REPLAY_CHANNELS) {
+    let videos;
+    try {
+      videos = await listUploads(channel.id, config.YOUTUBE_API_KEY);
+    } catch (error) {
+      // Une chaîne illisible : on garde les replays déjà enregistrés
+      logError(`chaîne ${channel.name}`, error);
+      return;
+    }
+    const todo = matches.filter(
+      (m) => !replays.has(m.id) && (!channel.before || m.date < channel.before),
+    );
+    for (const [id, video] of findKcReplays(todo, videos)) {
+      replays.set(id, video);
+    }
+  }
 
   const client = await pool.connect();
   try {
