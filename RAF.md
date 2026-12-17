@@ -2,12 +2,14 @@
 
 ## Fonctionnalités
 
-- [ ] **Séries et games individuelles** : sur la page d'un rival, pouvoir déplier
-      un match pour voir le détail de la série, game par game (vainqueur, durée,
-      side, et si possible compositions et stats). Aujourd'hui la table `games`
-      ne contient que `id`, `match_id` et `result` : il faudra enrichir l'import
-      (flux livestats `window` / `details` de LoL Esports) et ajouter une
-      migration, puis afficher le détail via `GET /api/matches/:id/games`.
+- [ ] **Détail des games** : la série se déplie déjà avec les champions de
+      chaque game. Reste à choisir les données à afficher en priorité
+      (vainqueur de chaque game, durée, joueurs, stats…).
+- [ ] **VODs par game** : `getEventDetails` donne pour chaque game ses VODs
+      YouTube officielles avec l'horodatage de début et de fin. De quoi ouvrir
+      la vidéo au bon moment et se passer de la recherche YouTube (quota).
+- [ ] **Games 2021-2023** : l'API ne fournit plus leurs identifiants, ces
+      séries ne se déplient pas.
 - [ ] **Multi-jeux (étape 5b)** : Valorant et Rocket League. Choisir d'abord la
       source de données (Liquipedia, PandaScore, vlr.gg…).
 

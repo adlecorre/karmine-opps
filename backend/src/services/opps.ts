@@ -105,7 +105,10 @@ export async function getOppMatches(
   filters: { game?: string; competition?: string },
 ): Promise<Match[]> {
   const { rows } = await pool.query<Match>(
-    `SELECT m.*
+    `SELECT m.*,
+            EXISTS (SELECT 1 FROM games g
+                    WHERE g.match_id = m.id AND g.participants IS NOT NULL
+            ) AS has_games
      FROM matches m JOIN opp_codes c ON c.code = m.opps
      WHERE c.opp_slug = $1
        AND ($2::text IS NULL OR m.game = $2)

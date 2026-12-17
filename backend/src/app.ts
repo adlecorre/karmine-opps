@@ -1,5 +1,6 @@
 // Application Express, séparée du démarrage (server.ts) pour pouvoir être
 // testée sans ouvrir de port.
+import compression from 'compression';
 import cors from 'cors';
 import express, { type ErrorRequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
@@ -14,6 +15,7 @@ export const app = express();
 
 app.disable('x-powered-by');
 app.use(helmet());
+app.use(compression());
 app.use(cors({ origin: config.CORS_ORIGIN }));
 app.use(
   '/api',
@@ -26,7 +28,15 @@ app.use(
 );
 
 app.use('/api/health', healthRouter);
-app.use('/api/opps', oppsRouter);
+// Les bilans ne changent qu'à l'import : quelques minutes de cache suffisent
+app.use(
+  '/api/opps',
+  (_req, res, next) => {
+    res.set('Cache-Control', 'public, max-age=300');
+    next();
+  },
+  oppsRouter,
+);
 app.use('/api/matches', matchesRouter);
 
 app.use((_req, res) => {

@@ -50,3 +50,6 @@ scripts/.env
 scripts/output.log
 .neon
 .env.local
+
+# === Généré au build (scripts/champion-icons.mts) ===
+frontend/src/assets/champions/

@@ -124,36 +124,74 @@
     }
     <ul class="matches">
       @for (m of visible(); track m.id) {
-        <li class="match">
-          <span class="mono date">{{
-            m.date ? (m.date | date: 'dd.MM.yyyy') : 'Date inconnue'
-          }}</span>
-          <span class="comp">{{ m.competition }}</span>
-          <span class="teams"
-            >{{ m.kc_team ?? 'KC' }} <span class="vs">vs</span>
-            {{ m.opps }}</span
-          >
-          @if (m.result) {
-            <span class="mono score"
-              >{{ m.score_kc }} – {{ m.score_opps }}</span
+        <li class="match-item">
+          <div class="match">
+            <span class="mono date">{{
+              m.date ? (m.date | date: 'dd.MM.yyyy') : 'Date inconnue'
+            }}</span>
+            <span class="comp">{{ m.competition }}</span>
+            <span class="teams"
+              >{{ m.kc_team ?? 'KC' }} <span class="vs">vs</span>
+              {{ m.opps }}</span
             >
-            <span class="mono bo">{{ m.best_of ? 'BO' + m.best_of : '' }}</span>
-            @if (m.result === 'win') {
-              <span class="pill win" aria-label="Victoire">V</span>
+            @if (m.result) {
+              <span class="mono score"
+                >{{ m.score_kc }} – {{ m.score_opps }}</span
+              >
+              <span class="mono bo">{{
+                m.best_of ? 'BO' + m.best_of : ''
+              }}</span>
+              @if (m.result === 'win') {
+                <span class="pill win" aria-label="Victoire">V</span>
+              } @else {
+                <span class="pill" aria-label="Défaite">D</span>
+              }
+              <app-vod-button
+                [matchId]="m.id"
+                [date]="m.date ? ((m.date | date: 'dd.MM.yyyy') ?? '') : ''"
+              />
             } @else {
-              <span class="pill" aria-label="Défaite">D</span>
+              <span class="mono upcoming">À venir</span>
             }
-            <app-vod-button
+            @if (m.has_games) {
+              <button
+                type="button"
+                class="toggle"
+                [attr.aria-expanded]="expanded().has(m.id)"
+                [attr.aria-controls]="'series-' + m.id"
+                (click)="toggle(m.id)"
+              >
+                Games
+                <svg
+                  viewBox="0 0 16 16"
+                  width="12"
+                  height="12"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3 6l5 5 5-5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                </svg>
+              </button>
+            } @else if (m.result) {
+              <span class="toggle-placeholder"></span>
+            }
+          </div>
+          @if (expanded().has(m.id)) {
+            <app-series
+              [id]="'series-' + m.id"
               [matchId]="m.id"
-              [date]="m.date ? ((m.date | date: 'dd.MM.yyyy') ?? '') : ''"
+              [kcTeam]="m.kc_team"
+              [opp]="m.opps"
             />
-          } @else {
-            <span class="mono upcoming">À venir</span>
           }
         </li>
       } @empty {
         @if (!matches.isLoading()) {
-          <li class="match">Aucun match.</li>
+          <li class="match-item"><div class="match">Aucun match.</div></li>
         }
       }
     </ul>

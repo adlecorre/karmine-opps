@@ -14,13 +14,20 @@ import type { Match, OppDetail } from '@karmine/shared';
 import { API_URL } from '../api';
 import { formatWinrate } from '../format';
 import { GaugeComponent } from '../gauge/gauge.component';
+import { SeriesComponent } from '../series/series.component';
 import { VodButtonComponent } from '../vod-button/vod-button.component';
 
 const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-opps-page',
-  imports: [DatePipe, RouterLink, GaugeComponent, VodButtonComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    GaugeComponent,
+    SeriesComponent,
+    VodButtonComponent,
+  ],
   templateUrl: './opps-page.component.html',
   styleUrl: './opps-page.component.css',
 })
@@ -53,6 +60,12 @@ export class OppsPageComponent {
   protected readonly limit = linkedSignal({
     source: () => [this.slug(), this.competition()],
     computation: () => PAGE_SIZE,
+  });
+
+  /** Séries dépliées (remis à zéro quand on change d'Opp) */
+  protected readonly expanded = linkedSignal<string, ReadonlySet<string>>({
+    source: this.slug,
+    computation: () => new Set(),
   });
 
   protected readonly competitions = computed(() =>
@@ -97,6 +110,14 @@ export class OppsPageComponent {
 
   protected wrLabel(d: OppDetail): string {
     return `KC gagne ${formatWinrate(d.record.winrate)} des matchs contre ${d.name}`;
+  }
+
+  protected toggle(matchId: string): void {
+    this.expanded.update((open) => {
+      const next = new Set(open);
+      if (!next.delete(matchId)) next.add(matchId);
+      return next;
+    });
   }
 
   protected showMore(): void {

@@ -21,12 +21,31 @@ export interface Match {
   kc_team: string | null;
   tournament_id: string | null;
   game: string;
+  /** Détail game par game disponible (GET /api/matches/:id/games) */
+  has_games?: boolean;
 }
 
+export type Side = 'blue' | 'red';
+
+export interface GamePick {
+  /** 'top' | 'jungle' | 'mid' | 'bottom' | 'support' */
+  role: string;
+  /** Identifiant Data Dragon du champion, ex. 'LeeSin' */
+  champion: string;
+  player: string | null;
+}
+
+/** Une game d'une série (GET /api/matches/:id/games) */
 export interface MatchGame {
   id: string;
-  match_id: string;
-  result: string | null;
+  number: number | null;
+  kc_side: Side | null;
+  /** Patch court, ex. '16.20' */
+  patch: string | null;
+  /** Champions de KC, du top au support ; null si inconnus */
+  kc: GamePick[] | null;
+  /** Champions de l'adversaire, du top au support ; null si inconnus */
+  opp: GamePick[] | null;
 }
 
 export interface Opp {

@@ -6,12 +6,18 @@
 // 2. Récupère les matchs de KC de chaque tournoi à importer (getStandings)
 // 3. Les complète : date officielle (getSchedule), format BO et games
 //    (getEventDetails), date de la 1re game en secours (livestats)
-// 4. Enregistre le tout et affiche un bilan ; code de sortie 1 en cas d'erreur
+// 4. Enregistre le tout
+// 5. Complète une seule fois chaque game terminée : patch et champions
+//    (livestats), y compris celles importées lors des passages précédents
+// 6. Affiche un bilan ; code de sortie 1 en cas d'erreur
 import { config } from '../config.ts';
 import { pool } from '../db/pool.ts';
 import { createLolApi, FatalApiError, type ScheduleEvent } from './lol/api.ts';
 import {
   extractMatchesKC,
+  extractParticipants,
+  KC_CODES,
+  shortPatch,
   tournamentName,
   type ExtractedMatch,
 } from './lol/extract.ts';
@@ -33,6 +39,8 @@ const stats = {
   inserted: 0,
   updated: 0,
   games: 0,
+  gameDetails: 0,
+  gameDetailsMissing: 0,
   datesFromSchedule: 0,
   datesFromLivestats: 0,
   datesGuessed: 0,
@@ -176,14 +184,57 @@ async function saveMatch(
   if (rows[0]?.inserted) stats.inserted++;
   else stats.updated++;
 
-  for (const game of games) {
+  // Games non jouées (fin de série anticipée) laissées par d'anciens imports
+  if (event?.match) {
     await pool.query(
-      `INSERT INTO games (id, match_id, result) VALUES ($1, $2, NULL)
-       ON CONFLICT (id) DO UPDATE SET match_id = EXCLUDED.match_id`,
-      [game.id, match.id],
+      'DELETE FROM games WHERE match_id = $1 AND NOT (id = ANY($2))',
+      [match.id, games.map((g) => g.id)],
+    );
+  }
+
+  const kcTeamId = event?.match?.teams?.find((t) =>
+    KC_CODES.includes(t.code ?? ''),
+  )?.id;
+  for (const game of games) {
+    const kcSide = game.teams?.find((t) => t.id === kcTeamId)?.side ?? null;
+    await pool.query(
+      `INSERT INTO games (id, match_id, number, kc_side) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET
+         match_id = EXCLUDED.match_id,
+         number = EXCLUDED.number,
+         kc_side = COALESCE(EXCLUDED.kc_side, games.kc_side)`,
+      [game.id, match.id, game.number, kcSide],
     );
     stats.games++;
   }
+}
+
+// --- 5. Détail des games (une seule fois par game) -------------------------------
+async function fetchGameDetails() {
+  const { rows } = await pool.query<{ id: string }>(
+    'SELECT id FROM games WHERE details_fetched_at IS NULL',
+  );
+  if (rows.length > 0) console.log(`${rows.length} game(s) à compléter`);
+  await mapLimit(rows, CONCURRENCY, async ({ id }) => {
+    try {
+      const window = await api.gameWindow(id);
+      const participants = extractParticipants(window);
+      // Marquée même sans données : une game finie n'en aura pas plus tard
+      await pool.query(
+        `UPDATE games SET participants = $2, patch = $3, details_fetched_at = now()
+         WHERE id = $1`,
+        [
+          id,
+          participants.length ? JSON.stringify(participants) : null,
+          shortPatch(window?.gameMetadata?.patchVersion),
+        ],
+      );
+      if (participants.length) stats.gameDetails++;
+      else stats.gameDetailsMissing++;
+    } catch (error) {
+      logError(`détail de la game ${id}`, error);
+    }
+  });
 }
 
 // --- Programme principal ---------------------------------------------------------
@@ -261,12 +312,14 @@ async function main() {
   );
   stats.tournamentsImported = done.length;
 
+  await fetchGameDetails();
+
   const s = stats;
   console.log(`
 Bilan (${((Date.now() - started) / 1000).toFixed(1)} s)
   tournois     ${s.tournamentsImported} importé(s), ${s.tournamentsDiscovered} nouveau(x) découvert(s)
   matchs       ${s.inserted} ajouté(s), ${s.updated} mis à jour
-  games        ${s.games}
+  games        ${s.games} ; détail : ${s.gameDetails} complétée(s), ${s.gameDetailsMissing} sans données
   dates        ${s.datesFromSchedule} calendrier, ${s.datesFromLivestats} 1re game, ${s.datesGuessed} déduite(s) (id + 1)
   erreurs      ${s.errors}`);
   if (s.errors > 0) process.exitCode = 1;

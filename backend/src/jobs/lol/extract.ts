@@ -1,5 +1,10 @@
 // Fonctions pures (sans réseau ni base) : faciles à tester.
-import type { ApiTeam, StandingsResponse } from './api.ts';
+import type {
+  ApiTeam,
+  LivestatsParticipant,
+  LivestatsResponse,
+  StandingsResponse,
+} from './api.ts';
 
 export const KC_CODES = ['KC', 'KCB'];
 // Équipe pas encore connue dans un arbre de playoffs
@@ -63,4 +68,35 @@ export function tournamentName(slug: string, competition: string): string {
     .map((w) => (/^\d/.test(w) ? w : w[0]!.toUpperCase() + w.slice(1)))
     .join(' ');
   return rest ? `${competition} ${rest}` : competition;
+}
+
+export interface GameParticipant {
+  side: 'blue' | 'red';
+  role: string;
+  champion: string;
+  player: string | null;
+}
+
+/** Participants d'une game à partir du flux livestats (vide si absent). */
+export function extractParticipants(
+  window: LivestatsResponse | null,
+): GameParticipant[] {
+  const meta = window?.gameMetadata;
+  const side = (s: 'blue' | 'red', list: LivestatsParticipant[] = []) =>
+    list.map((p) => ({
+      side: s,
+      role: p.role,
+      champion: p.championId,
+      player: p.summonerName ?? null,
+    }));
+  return [
+    ...side('blue', meta?.blueTeamMetadata?.participantMetadata),
+    ...side('red', meta?.redTeamMetadata?.participantMetadata),
+  ];
+}
+
+/** « 16.20.826.3891 » → « 16.20 » */
+export function shortPatch(version: string | undefined): string | null {
+  const m = version?.match(/^(\d+)\.(\d+)/);
+  return m ? `${m[1]}.${m[2]}` : null;
 }

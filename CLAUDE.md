@@ -56,17 +56,20 @@ The data flows in one direction: LoL Esports API → import job → Postgres →
     - Calls run at most 4 at a time (`mapLimit`).
     - A tournament is marked imported only if all of its matches succeeded. The run ends with a summary and exits with code 1 if anything failed.
   - **Columns:** `nbgames` is the number of games actually played (the sum of the scores). `best_of` is the series format; it is null before 2024.
+  - **Game details:** each game gets its number and KC's side from `getEventDetails`, then, once only (`games.details_fetched_at`, set even when the feed has nothing), its patch and the 10 participants (`games.participants` JSONB: side, role, Data Dragon champion id, player) from the livestats feed. Every run completes the games still missing them. Games exist only from 2024 (the API no longer returns earlier game ids).
 - **API** (`app.ts` builds the app, `server.ts` listens):
-  - Middleware: helmet, CORS restricted to `CORS_ORIGIN`, a rate limit of 120 requests per minute per IP on `/api`.
+  - Middleware: helmet, gzip compression, CORS restricted to `CORS_ORIGIN`, a rate limit of 120 requests per minute per IP on `/api`.
   - Errors: a zod `parse` failure becomes a 400. Any other error is a 500, logged by the central error handler.
   - Routes:
     - `GET /api/health`;
     - `GET /api/opps` and `GET /api/opps/:slug`, which return win/loss records, globally and per competition;
     - `GET /api/opps/:slug/matches?game=&competition=`;
-    - `GET /api/matches/:id/games`;
+    - `GET /api/matches/:id/games`: the series game by game, KC's and the opponent's champions ordered top → support. A finished match with all its games completed is sent with a one-day `Cache-Control`;
     - `GET /api/matches/:id/vod`: a YouTube search on the KC replay channels, limited to videos published around the match date, then cached in `vods`.
 - **Frontend:**
   - It only talks to the API, through the relative base `/api` (`API_URL` token in `app/api.ts`); types come from `@karmine/shared`. In production the host must forward `/api` to the backend, or override `API_URL`.
   - Routes: `/` (rival cards) and `/opps/:slug` (record, per-competition bars, year grid, filterable match list, on-demand VOD lookup). The slug is lowercased, so old `/opps/Vitality` URLs still work.
   - Rival logos come from `opps.logo` in the database: `assets/img/<logo>`.
+  - Series: a played match with `has_games` unfolds into `SeriesComponent`. `GamesService` keeps each series in memory, so reopening it makes no request.
+  - Champion icons: `frontend/scripts/champion-icons.mts` (run by `prestart` / `prebuild`, or `npm run icons -w frontend`) downloads the latest Data Dragon icons and converts them to 64 px WebP in `src/assets/champions/<id lowercased>.webp` (gitignored, ~1.5 KB each). It skips work when the version is unchanged and never fails the build; `ChampionIconComponent` falls back to the Data Dragon PNG, then to initials.
   - Art direction "cutting mat": design tokens and the grid background are CSS custom properties in `src/styles.css`. `ThemeService` sets `<html data-theme="light|dark">` ("Hybride": KC blue band + ivory page; "Nuit": navy). An inline script in `index.html` applies the saved or system theme before boot to avoid a flash. Orange is for shapes only, never for text (contrast).

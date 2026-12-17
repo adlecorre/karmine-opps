@@ -89,13 +89,34 @@ export interface EventDetailsResponse {
     event: {
       match?: {
         strategy?: { count?: number };
-        games?: { id: string; number: number; state: string }[];
+        teams?: { id: string; code?: string }[];
+        games?: {
+          id: string;
+          number: number;
+          state: string;
+          teams?: { id: string; side?: 'blue' | 'red' }[];
+        }[];
       };
     } | null;
   };
 }
 
-interface LivestatsResponse {
+export interface LivestatsParticipant {
+  championId: string;
+  role: string;
+  summonerName?: string;
+}
+
+interface LivestatsTeam {
+  participantMetadata?: LivestatsParticipant[];
+}
+
+export interface LivestatsResponse {
+  gameMetadata?: {
+    patchVersion?: string;
+    blueTeamMetadata?: LivestatsTeam;
+    redTeamMetadata?: LivestatsTeam;
+  };
   frames?: { rfc460Timestamp?: string }[];
 }
 
@@ -153,15 +174,31 @@ export function createLolApi(apiKey: string) {
     /** Horodatage de la première frame d'une game (null si inconnue) */
     async gameStart(gameId: string): Promise<Date | null> {
       try {
-        const r = await fetchJson<LivestatsResponse>(`${LIVESTATS}/${gameId}`);
-        const ts = r.frames?.[0]?.rfc460Timestamp;
+        const window = await this.gameWindow(gameId);
+        const ts = window?.frames?.[0]?.rfc460Timestamp;
         return ts ? new Date(ts) : null;
+      } catch {
+        return null; // simple secours pour la date : on n'insiste pas
+      }
+    },
+
+    /**
+     * Début du flux livestats d'une game : métadonnées (patch, champions)
+     * et premières frames. null si l'API n'a rien pour cette game ;
+     * les erreurs passagères (429, 5xx, réseau) sont propagées.
+     */
+    async gameWindow(gameId: string): Promise<LivestatsResponse | null> {
+      try {
+        return await fetchJson<LivestatsResponse>(`${LIVESTATS}/${gameId}`);
       } catch (error) {
-        // 204/403/404 : pas de stats pour cette game, ce n'est pas une erreur
+        // 204 (corps vide → SyntaxError), 403, 404 : pas de stats
+        if (error instanceof SyntaxError || error instanceof FatalApiError) {
+          return null;
+        }
         if (
-          error instanceof HttpError ||
-          error instanceof FatalApiError ||
-          error instanceof SyntaxError
+          error instanceof HttpError &&
+          error.status !== 429 &&
+          error.status < 500
         ) {
           return null;
         }

@@ -3,10 +3,13 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
+    "prestart": "node scripts/champion-icons.mts",
     "start": "ng serve",
+    "prebuild": "node scripts/champion-icons.mts",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "icons": "node scripts/champion-icons.mts"
   },
   "private": true,
   "dependencies": {
@@ -26,6 +29,7 @@
     "@angular/compiler-cli": "^22.3.3",
     "@karmine/shared": "*",
     "jsdom": "^31.3.0",
+    "sharp": "^0.35.6",
     "typescript": "~6.0.0",
     "vitest": "^5.0.0"
   }

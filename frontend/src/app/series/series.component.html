@@ -1,0 +1,57 @@
+@if (games.isLoading()) {
+  <p class="state" role="status">
+    <span class="spinner" aria-hidden="true"></span>Chargement des games…
+  </p>
+} @else if (games.error()) {
+  <p class="state">
+    Impossible de charger les games.
+    <button type="button" class="retry" (click)="games.reload()">
+      Réessayer
+    </button>
+  </p>
+} @else {
+  @for (game of games.value(); track game.id) {
+    <section class="game" [attr.aria-label]="'Game ' + (game.number ?? '')">
+      <header class="game-head mono">
+        <span class="game-number">Game {{ game.number ?? '?' }}</span>
+        @if (game.kc_side) {
+          <span class="side" [class.blue]="game.kc_side === 'blue'"
+            >{{ kcTeam() ?? 'KC' }} côté
+            {{ game.kc_side === 'blue' ? 'bleu' : 'rouge' }}</span
+          >
+        }
+        @if (game.patch) {
+          <span class="patch">Patch {{ game.patch }}</span>
+        }
+      </header>
+      @if (game.kc && game.opp) {
+        <div class="teams">
+          <span class="team mono">{{ kcTeam() ?? 'KC' }}</span>
+          <div class="picks">
+            @for (p of game.kc; track p.role) {
+              <app-champion-icon
+                [champion]="p.champion"
+                [player]="p.player"
+                [patch]="game.patch"
+              />
+            }
+          </div>
+          <span class="team mono">{{ opp() }}</span>
+          <div class="picks">
+            @for (p of game.opp; track p.role) {
+              <app-champion-icon
+                [champion]="p.champion"
+                [player]="p.player"
+                [patch]="game.patch"
+              />
+            }
+          </div>
+        </div>
+      } @else {
+        <p class="none">Compositions indisponibles pour cette game.</p>
+      }
+    </section>
+  } @empty {
+    <p class="state">Pas de détail disponible pour ce match.</p>
+  }
+}
