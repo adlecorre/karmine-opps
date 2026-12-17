@@ -30,13 +30,6 @@ export class HomeComponent {
     ),
   );
 
-  protected readonly rivalNames = computed(() => {
-    const names = this.opps.value().map((o) => o.name);
-    return names.length
-      ? new Intl.ListFormat('fr', { type: 'conjunction' }).format(names)
-      : 'ses Opps';
-  });
-
   protected wrLabel(opp: OppSummary): string {
     return `KC gagne ${formatWinrate(opp.record.winrate)} des matchs contre ${opp.name}`;
   }

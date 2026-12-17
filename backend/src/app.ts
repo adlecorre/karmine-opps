@@ -28,11 +28,11 @@ app.use(
 );
 
 app.use('/api/health', healthRouter);
-// Les bilans ne changent qu'à l'import : quelques minutes de cache suffisent
+// Les bilans ne changent qu'à l'import : une minute de cache, puis ETag
 app.use(
   '/api/opps',
   (_req, res, next) => {
-    res.set('Cache-Control', 'public, max-age=300');
+    res.set('Cache-Control', 'public, max-age=60');
     next();
   },
   oppsRouter,
