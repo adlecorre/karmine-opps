@@ -69,7 +69,7 @@
   --ln-major: rgb(243 237 227 / 15%);
   --card: var(--ivory);
   --card-fg: var(--ink);
-  --card-accent: inset 0 6px 0 var(--kc-blue);
+  --card-accent: inset 0 6px 0 var(--win);
   --card-logo-filter: none;
   /* Panneaux bleu nuit un ton plus clair ; bleu KC éclairci pour rester lisible */
   --panel: #121852;
