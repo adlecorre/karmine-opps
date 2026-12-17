@@ -1,140 +1,138 @@
 :host {
-  --side-blue: var(--kc-blue);
-  --side-red: #e5383b;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.25rem 0 1rem;
+  gap: 6px;
 }
 
-/* Une game par ligne : numéro | KC | vs | Opp | patch */
+/* Une game par carte : numéro | V/D | KC | vs | Opp | durée */
 .game {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--panel-ln);
-  border-radius: 6px;
-}
-
-/* Résultat de la game : fond teinté en plus de la pastille V/D */
-.game.won {
-  border-color: var(--win);
-  background: rgb(2 9 251 / 8%);
-}
-
-.game.lost {
-  background: rgb(12 12 16 / 5%);
+  gap: 0.5rem 0.875rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 8px;
+  background: var(--panel);
 }
 
 .game-number {
-  width: 1.5rem;
-  font-size: 0.8125rem;
+  width: 1.75rem;
+  color: var(--panel-muted);
+  font-size: 0.75rem;
   font-weight: 600;
+}
+
+.res {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.res.win {
+  background: var(--win);
+  color: var(--win-fg);
+}
+
+.res.loss {
+  background: var(--lose);
+  color: var(--lose-fg);
+}
+
+.res.unknown {
+  border: 1.5px dashed var(--panel-muted);
+  color: var(--panel-muted);
 }
 
 .team {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding-left: 0.625rem;
-  border-left: 4px solid transparent;
-}
-
-.team.blue {
-  border-left-color: var(--side-blue);
-}
-
-.team.red {
-  border-left-color: var(--side-red);
+  gap: 0.75rem;
 }
 
 .team-name {
-  width: 2.75rem;
+  display: flex;
+  flex-direction: column;
+  width: 3.25rem;
   font-size: 0.8125rem;
   font-weight: 600;
+  line-height: 1.2;
+}
+
+.team-name small {
+  color: var(--panel-muted);
+  font-size: 0.625rem;
+  font-weight: 500;
+}
+
+.team.kc .team-name {
+  color: var(--win);
 }
 
 .picks {
   display: flex;
-  gap: 4px;
+  gap: 6px;
 }
 
 .pick {
+  --icon-size: 36px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  width: calc(var(--icon-size, 40px) + 12px);
+  width: calc(var(--icon-size) + 10px);
   margin: 0;
 }
 
 .pick figcaption {
   max-width: 100%;
   overflow: hidden;
+  color: var(--panel-muted);
   font-size: 0.625rem;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
-  opacity: 0.8;
-}
-
-.team.kc .team-name {
-  color: var(--kc-blue);
 }
 
 .vs {
-  font-size: 0.875rem;
-  opacity: 0.6;
+  color: var(--panel-muted);
+  font-size: 0.75rem;
+}
+
+.duration {
+  margin-left: auto;
+  color: var(--panel-muted);
+  font-size: 0.75rem;
 }
 
 .patch {
-  margin: 0;
+  margin: 0 0 2px;
+  color: var(--panel-muted);
   font-size: 0.75rem;
-  opacity: 0.7;
 }
 
 @media (max-width: 720px) {
   .game {
-    --icon-size: 34px;
+    padding: 0.5rem 0.625rem;
+  }
+  .picks {
+    gap: 2px;
+  }
+  .pick {
+    --icon-size: 30px;
+    width: 40px;
+  }
+  .team-name {
+    width: 2.75rem;
   }
   .vs {
     display: none;
   }
-}
-
-.pill {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  box-sizing: border-box;
-  border: 1.5px solid var(--panel-fg);
-  border-radius: 50%;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.pill.win {
-  background: var(--win);
-  border-color: var(--win);
-  color: var(--win-fg);
-}
-
-.pill.unknown {
-  border-style: dashed;
-  opacity: 0.5;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .state,
@@ -154,7 +152,7 @@
   height: 18px;
   box-sizing: border-box;
   border: 2.5px solid var(--panel-ln);
-  border-top-color: var(--orange);
+  border-top-color: var(--win);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

@@ -46,4 +46,11 @@ export class SeriesComponent {
   protected sideLabel(side: Side | null): string {
     return side === 'blue' ? 'bleu' : side === 'red' ? 'rouge' : 'inconnu';
   }
+
+  /** 2364 → « 39:24 » */
+  protected duration(seconds: number | null): string {
+    if (seconds === null) return '';
+    const s = Math.round(seconds);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
 }

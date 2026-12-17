@@ -13,7 +13,6 @@ import { RouterLink } from '@angular/router';
 import type { Match, OppDetail } from '@karmine/shared';
 import { API_URL } from '../api';
 import { formatWinrate } from '../format';
-import { GaugeComponent } from '../gauge/gauge.component';
 import { SeriesComponent } from '../series/series.component';
 import { VodButtonComponent } from '../vod-button/vod-button.component';
 
@@ -21,13 +20,7 @@ const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-opps-page',
-  imports: [
-    DatePipe,
-    RouterLink,
-    GaugeComponent,
-    SeriesComponent,
-    VodButtonComponent,
-  ],
+  imports: [DatePipe, RouterLink, SeriesComponent, VodButtonComponent],
   templateUrl: './opps-page.component.html',
   styleUrl: './opps-page.component.css',
 })
@@ -113,10 +106,6 @@ export class OppsPageComponent {
       const name = this.detail.value()?.name;
       this.title.setTitle(name ? `${name} — KC vs Opps` : 'KC vs Opps');
     });
-  }
-
-  protected wrLabel(d: OppDetail): string {
-    return `KC gagne ${formatWinrate(d.record.winrate)} des matchs contre ${d.name}`;
   }
 
   protected toggle(matchId: string): void {

@@ -11,7 +11,7 @@
   </p>
 } @else {
   @if (patches()) {
-    <p class="patch mono">Patch {{ patches() }}</p>
+    <p class="patch num">Patch {{ patches() }}</p>
   }
   @for (game of games.value(); track game.id) {
     <section
@@ -20,23 +20,23 @@
       [class.lost]="game.kc_won === false"
       [attr.aria-label]="'Game ' + (game.number ?? '')"
     >
-      <span class="game-number mono">G{{ game.number ?? '?' }}</span>
+      <span class="game-number num">G{{ game.number ?? '?' }}</span>
       @if (game.kc_won === true) {
-        <span class="pill win" aria-label="Game gagnée">V</span>
+        <span class="res win" aria-label="Game gagnée">V</span>
       } @else if (game.kc_won === false) {
-        <span class="pill" aria-label="Game perdue">D</span>
+        <span class="res loss" aria-label="Game perdue">D</span>
       } @else {
-        <span class="pill unknown" aria-label="Résultat inconnu">?</span>
+        <span class="res unknown" aria-label="Résultat inconnu">?</span>
       }
       @if (game.kc && game.opp) {
-        <!-- Le liseré de chaque équipe indique son côté (bleu ou rouge) -->
-        <div class="team kc" [class]="game.kc_side">
-          <span class="team-name mono"
-            >{{ kcTeam() ?? 'KC'
-            }}<span class="sr-only">
-              côté {{ sideLabel(game.kc_side) }}</span
-            ></span
-          >
+        <!-- Côté de la map en étiquette neutre : le rouge est réservé aux défaites -->
+        <div class="team kc">
+          <span class="team-name"
+            >{{ kcTeam() ?? 'KC' }}
+            @if (game.kc_side) {
+              <small>côté {{ sideLabel(game.kc_side) }}</small>
+            }
+          </span>
           <div class="picks">
             @for (p of game.kc; track p.role) {
               <figure class="pick">
@@ -51,13 +51,13 @@
           </div>
         </div>
         <span class="vs" aria-hidden="true">vs</span>
-        <div class="team" [class]="otherSide(game.kc_side)">
-          <span class="team-name mono"
-            >{{ opp()
-            }}<span class="sr-only">
-              côté {{ sideLabel(otherSide(game.kc_side)) }}</span
-            ></span
-          >
+        <div class="team">
+          <span class="team-name"
+            >{{ opp() }}
+            @if (game.kc_side) {
+              <small>côté {{ sideLabel(otherSide(game.kc_side)) }}</small>
+            }
+          </span>
           <div class="picks">
             @for (p of game.opp; track p.role) {
               <figure class="pick">
@@ -73,6 +73,11 @@
         </div>
       } @else {
         <p class="none">Compositions indisponibles pour cette game.</p>
+      }
+      @if (game.duration_s) {
+        <span class="num duration" aria-label="Durée">{{
+          duration(game.duration_s)
+        }}</span>
       }
     </section>
   } @empty {

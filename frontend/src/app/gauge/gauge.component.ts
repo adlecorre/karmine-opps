@@ -18,25 +18,21 @@ const TICKS = Array.from({ length: 11 }, (_, i) => {
   return { x1, y1, x2, y2 };
 });
 
-/** Jauge en rapporteur du winrate de KC. */
+/** Jauge en rapporteur du winrate de KC : victoires en bleu, défaites en rouge. */
 @Component({
   selector: 'app-gauge',
   template: `
     <svg viewBox="0 0 120 66" role="img" [attr.aria-label]="label()">
+      <!-- Fond de l'arc : rouge (défaites) dès qu'un match a été joué -->
       <path
         d="M10 60 A50 50 0 0 1 110 60"
         class="track"
+        [class.played]="winrate() !== null"
         fill="none"
-        stroke="currentColor"
         stroke-width="8"
       />
       @if (arc(); as d) {
-        <path
-          [attr.d]="d"
-          fill="none"
-          stroke="var(--orange)"
-          stroke-width="8"
-        />
+        <path [attr.d]="d" fill="none" stroke="var(--win)" stroke-width="8" />
       }
       @for (t of ticks; track $index) {
         <line
@@ -60,7 +56,12 @@ const TICKS = Array.from({ length: 11 }, (_, i) => {
       width: 100%;
     }
     .track {
+      stroke: currentColor;
       stroke-opacity: 0.2;
+    }
+    .track.played {
+      stroke: var(--lose);
+      stroke-opacity: 1;
     }
     text {
       font-family: var(--font-mono);

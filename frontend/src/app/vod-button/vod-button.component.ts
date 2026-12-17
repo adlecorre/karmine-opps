@@ -40,6 +40,11 @@ type State = 'idle' | 'loading' | 'found' | 'none' | 'unavailable';
           [attr.aria-label]="'Chercher la VOD du match du ' + date()"
           (click)="search()"
         >
+          @if (state() !== 'loading') {
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+              <path d="M5 3.5v9l7.5-4.5z" fill="currentColor" />
+            </svg>
+          }
           {{ state() === 'loading' ? 'Recherche…' : 'VOD' }}
         </button>
       }
@@ -50,26 +55,29 @@ type State = 'idle' | 'loading' | 'found' | 'none' | 'unavailable';
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      min-height: 40px;
-      padding: 0 12px;
+      min-height: 36px;
+      padding: 0 10px;
       box-sizing: border-box;
-      border: 1.5px solid currentColor;
-      border-radius: 4px;
+      border: 0;
+      border-radius: 6px;
       background: none;
       color: inherit;
       font-size: 0.8125rem;
-      font-weight: 600;
+      font-weight: 500;
       text-decoration: none;
       white-space: nowrap;
+    }
+    button.vod:hover {
+      background: var(--tint);
     }
     a.vod {
       background: var(--panel-fg);
       color: var(--panel);
-      border-color: var(--panel-fg);
+      font-weight: 600;
     }
     .off {
-      opacity: 0.6;
-      border-style: dashed;
+      color: var(--panel-muted);
+      font-size: 0.75rem;
     }
   `,
 })

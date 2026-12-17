@@ -3,19 +3,27 @@
  * trait fort tous les 120px. Deux thèmes sur <html data-theme> :
  * - light « Hybride » : bandeau bleu KC, page ivoire quadrillée de bleu ;
  * - dark « Nuit » : tout en bleu nuit, quadrillage ivoire discret.
- * L'orange ne sert qu'aux formes (contraste insuffisant pour du texte).
- * Les victoires de KC (pastilles, grille, games) sont en bleu KC.
+ * Résultats : victoire de KC en bleu, défaite en rouge (bleu/rouge reste
+ * lisible pour les daltoniens). Le rouge pur sert aux formes ; en texte on
+ * prend --lose-text, plus foncé, pour le contraste. La lavande (--tint, --tag)
+ * sert aux fonds légers : survol, ligne dépliée, étiquettes.
  */
 :root {
   --kc-blue: #0209fb;
   --ivory: #f3ede3;
   --ink: #0c0c10;
-  --orange: #ff5a1f;
+  --red: #ff3b30;
   --night: #0b0f3d;
 
-  /* Victoire de KC : toujours en bleu KC */
+  /* Résultats */
   --win: var(--kc-blue);
   --win-fg: var(--ivory);
+  --lose: var(--red);
+  --lose-fg: #fff;
+  --lose-text: #d92a20;
+  --tint: #ecebff;
+  --tag: #e3e1ff;
+  --focus: var(--kc-blue);
 
   --font-display: 'Instrument Serif', Georgia, serif;
   --font-body: Inter, system-ui, sans-serif;
@@ -34,7 +42,8 @@
   --card-logo-filter: none;
   --panel: #fbf8f1;
   --panel-fg: var(--ink);
-  --panel-ln: rgb(2 9 251 / 18%);
+  --panel-ln: rgb(12 12 16 / 9%);
+  --panel-muted: rgb(12 12 16 / 60%);
   --kc-filter: none;
   color-scheme: light;
 }
@@ -48,6 +57,7 @@
   --ln: rgb(243 237 227 / 9%);
   --ln-major: rgb(243 237 227 / 22%);
   --kc-filter: invert(1);
+  --focus: var(--ivory);
 }
 
 [data-theme='dark'] {
@@ -61,9 +71,17 @@
   --card-fg: var(--ink);
   --card-accent: inset 0 6px 0 var(--kc-blue);
   --card-logo-filter: none;
-  --panel: var(--ivory);
-  --panel-fg: var(--ink);
-  --panel-ln: rgb(12 12 16 / 14%);
+  /* Panneaux bleu nuit un ton plus clair ; bleu KC éclairci pour rester lisible */
+  --panel: #121852;
+  --panel-fg: var(--ivory);
+  --panel-ln: rgb(243 237 227 / 10%);
+  --panel-muted: rgb(243 237 227 / 62%);
+  --win: #8a8eff;
+  --win-fg: var(--night);
+  --lose-text: #ff6b61;
+  --tint: rgb(138 142 255 / 14%);
+  --tag: rgb(138 142 255 / 20%);
+  --focus: #8a8eff;
   --kc-filter: invert(1);
   color-scheme: dark;
 }
@@ -151,17 +169,24 @@ body {
 .panel {
   background: var(--panel);
   color: var(--panel-fg);
-  border-radius: 6px;
-  padding: 1.75rem;
+  border-radius: 10px;
+  padding: 1.5rem 1.75rem;
+  box-shadow: 0 0 0 1px var(--panel-ln);
 }
 
 .panel-title {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  letter-spacing: 0.14em;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
   font-weight: 600;
   text-transform: uppercase;
+  color: var(--panel-muted);
+}
+
+/* Chiffres alignés (dates, scores, %) */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 button {
@@ -174,7 +199,7 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid var(--orange);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 

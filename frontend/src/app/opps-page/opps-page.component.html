@@ -15,82 +15,85 @@
     </button>
   </p>
 } @else if (detail.value(); as d) {
-  <header class="opp-header">
+  <header class="hero">
     <div class="logo-box">
       <img [src]="'assets/img/' + d.logo" [alt]="'Logo ' + d.name" />
     </div>
-    <div>
+    <div class="identity">
       <p class="eyebrow">KC / KCB contre {{ d.codes.join(' · ') }}</p>
       <h1 class="display title">{{ d.name }}</h1>
-      <p class="muted">{{ d.disciplines.join(' · ') }}</p>
+      <ul class="tags" aria-label="Disciplines">
+        @for (x of d.disciplines; track x) {
+          <li>{{ x }}</li>
+        }
+      </ul>
     </div>
+    <section class="record" aria-label="Bilan">
+      <p class="display winrate">{{ fmt(d.record.winrate) }}</p>
+      <p class="record-sub">
+        <b>{{ d.record.wins }}</b> victoires ·
+        <b>{{ d.record.losses }}</b> défaites
+      </p>
+      <div
+        class="ratio"
+        [class.played]="d.record.played > 0"
+        aria-hidden="true"
+      >
+        <span [style.width.%]="d.record.winrate ?? 0"></span>
+      </div>
+    </section>
   </header>
 
-  <div class="grid">
-    <section class="gauge-box" aria-label="Winrate">
-      <app-gauge [winrate]="d.record.winrate" [label]="wrLabel(d)" />
-      <p>
-        KC gagne <b>{{ d.record.wins }}</b> des
-        <b>{{ d.record.played }}</b> matchs joués
-      </p>
-    </section>
-
-    <section class="panel" aria-labelledby="by-comp">
+  <section class="panel stats">
+    <div>
       <h2 class="panel-title" id="by-comp">Par compétition</h2>
-      <div class="bars">
-        @for (c of d.byCompetition; track c.competition) {
-          <div>
-            <div class="bar-label">
-              <b>{{ c.competition }}</b>
-              <span class="mono"
-                >{{ c.wins }} V · {{ c.losses }} D · {{ fmt(c.winrate) }}</span
-              >
+      @for (c of d.byCompetition; track c.competition) {
+        <div class="comp-row">
+          <b class="comp-name">{{ c.competition }}</b>
+          <div class="ratio played" aria-hidden="true">
+            <span [style.width.%]="c.winrate ?? 0"></span>
+          </div>
+          <span
+            class="num comp-score"
+            [attr.aria-label]="c.wins + ' victoires, ' + c.losses + ' défaites'"
+            >{{ c.wins }}–{{ c.losses }}</span
+          >
+          <span class="num comp-pct">{{ fmt(c.winrate) }}</span>
+        </div>
+      }
+    </div>
+
+    @if (years().length) {
+      <div>
+        <h2 class="panel-title" id="by-year">Année par année</h2>
+        @for (y of years(); track y.year) {
+          <div class="year">
+            <span class="num year-label">{{ y.year }}</span>
+            <div class="cells">
+              @for (m of y.matches; track m.id) {
+                <span
+                  class="cell"
+                  [class.win]="m.result === 'win'"
+                  [title]="
+                    (m.result === 'win' ? 'Victoire' : 'Défaite') +
+                    ' · ' +
+                    (m.date | date: 'dd.MM.yyyy') +
+                    ' · ' +
+                    m.competition +
+                    ' · ' +
+                    m.score_kc +
+                    '–' +
+                    m.score_opps
+                  "
+                ></span>
+              }
             </div>
-            <div class="bar">
-              <div class="bar-fill" [style.width.%]="c.winrate ?? 0"></div>
-            </div>
+            <span class="num year-total">{{ y.wins }}–{{ y.losses }}</span>
           </div>
         }
       </div>
-    </section>
-  </div>
-
-  @if (years().length) {
-    <section class="panel" aria-labelledby="by-year">
-      <div class="panel-head">
-        <h2 class="panel-title" id="by-year">
-          Année par année · 1 case = 1 match
-        </h2>
-        <span class="legend">
-          <span><span class="cell win"></span>Victoire KC</span>
-          <span><span class="cell"></span>Défaite</span>
-        </span>
-      </div>
-      @for (y of years(); track y.year) {
-        <div class="year">
-          <span class="mono year-label">{{ y.year }}</span>
-          <div class="cells">
-            @for (m of y.matches; track m.id) {
-              <span
-                class="cell"
-                [class.win]="m.result === 'win'"
-                [title]="
-                  (m.date | date: 'dd.MM.yyyy') +
-                  ' · ' +
-                  m.competition +
-                  ' · ' +
-                  m.score_kc +
-                  '–' +
-                  m.score_opps
-                "
-              ></span>
-            }
-          </div>
-          <span class="mono year-total">{{ y.wins }} V · {{ y.losses }} D</span>
-        </div>
-      }
-    </section>
-  }
+    }
+  </section>
 
   <section class="panel matches-panel" aria-labelledby="matches-title">
     <div class="panel-head">
@@ -124,9 +127,16 @@
     }
     <ul class="matches">
       @for (m of visible(); track m.id) {
-        <li class="match-item">
+        <li class="match-item" [class.open]="expanded().has(m.id)">
           <div class="match">
-            <span class="mono date">{{
+            @if (m.result === 'win') {
+              <span class="res win" aria-label="Victoire">V</span>
+            } @else if (m.result) {
+              <span class="res loss" aria-label="Défaite">D</span>
+            } @else {
+              <span class="res" aria-hidden="true"></span>
+            }
+            <span class="num date">{{
               m.date ? (m.date | date: 'dd.MM.yyyy') : 'Date inconnue'
             }}</span>
             <span class="comp">{{ m.competition }}</span>
@@ -135,23 +145,21 @@
               <span class="vs">vs</span> {{ m.opps }}</span
             >
             @if (m.result) {
-              <span class="mono score"
-                >{{ m.score_kc }} – {{ m.score_opps }}</span
+              <span class="num score"
+                ><b [class]="m.result === 'win' ? 'won' : 'lost'">{{
+                  m.score_kc
+                }}</b
+                ><span class="dash">–</span><b>{{ m.score_opps }}</b></span
               >
-              <span class="mono bo">{{
+              <span class="num bo">{{
                 m.best_of ? 'BO' + m.best_of : ''
               }}</span>
-              @if (m.result === 'win') {
-                <span class="pill win" aria-label="Victoire">V</span>
-              } @else {
-                <span class="pill" aria-label="Défaite">D</span>
-              }
               <app-vod-button
                 [matchId]="m.id"
                 [date]="m.date ? ((m.date | date: 'dd.MM.yyyy') ?? '') : ''"
               />
             } @else {
-              <span class="mono upcoming">À venir</span>
+              <span class="upcoming">À venir</span>
             }
             @if (m.has_games) {
               <button
@@ -165,21 +173,11 @@
                 "
                 (click)="toggle(m.id)"
               >
-                <svg
-                  viewBox="0 0 16 16"
-                  width="12"
-                  height="12"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M3 6l5 5 5-5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  />
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3 6l5 5 5-5" />
                 </svg>
               </button>
-            } @else if (m.result) {
+            } @else {
               <span class="toggle-placeholder"></span>
             }
           </div>
