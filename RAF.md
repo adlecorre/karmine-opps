@@ -10,7 +10,6 @@
       migration, puis afficher le détail via `GET /api/matches/:id/games`.
 - [ ] **Multi-jeux (étape 5b)** : Valorant et Rocket League. Choisir d'abord la
       source de données (Liquipedia, PandaScore, vlr.gg…).
-- [ ] **Nom du site** : trouver mieux que « Karmine vs Opps ».
 
 ## Données
 

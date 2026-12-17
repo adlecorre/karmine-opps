@@ -34,7 +34,7 @@ export class HomeComponent {
     const names = this.opps.value().map((o) => o.name);
     return names.length
       ? new Intl.ListFormat('fr', { type: 'conjunction' }).format(names)
-      : 'ses rivaux';
+      : 'ses Opps';
   });
 
   protected wrLabel(opp: OppSummary): string {

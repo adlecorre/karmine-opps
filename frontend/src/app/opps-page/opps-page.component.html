@@ -1,11 +1,11 @@
-<a routerLink="/" class="back mono">← Tous les rivaux</a>
+<a routerLink="/" class="back mono">← Tous les Opps</a>
 
 @if (notFound()) {
-  <h1 class="display title">Rival inconnu</h1>
-  <p>Ce rival n'existe pas (encore). Retourne à la liste des rivaux.</p>
+  <h1 class="display title">Opp inconnu</h1>
+  <p>Cet Opp n'existe pas (encore). Retourne à la liste des Opps.</p>
 } @else if (detail.error()) {
   <p>
-    Impossible de charger ce rival. L'API est-elle lancée ?
+    Impossible de charger cet Opp. L'API est-elle lancée ?
     <button
       type="button"
       class="chip"

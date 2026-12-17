@@ -91,9 +91,7 @@ export class OppsPageComponent {
   constructor() {
     effect(() => {
       const name = this.detail.value()?.name;
-      this.title.setTitle(
-        name ? `${name} — Karmine vs Opps` : 'Karmine vs Opps',
-      );
+      this.title.setTitle(name ? `${name} — KC vs Opps` : 'KC vs Opps');
     });
   }
 

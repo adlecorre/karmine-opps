@@ -1,6 +1,6 @@
 <section class="hero">
-  <p class="eyebrow">Dossier de confrontations</p>
-  <h1 class="display">Karmine Corp face à ses rivaux.</h1>
+  <p class="eyebrow">Tableau de chasse</p>
+  <h1 class="display">Karmine Corp face à ses Opps.</h1>
   <p class="lead">
     Chaque match de KC et KCB contre {{ rivalNames() }}, depuis 2021.
   </p>
@@ -8,7 +8,7 @@
     <div class="measure mono" aria-hidden="true">
       <span class="tick"></span><span class="line"></span>
       <span
-        >{{ opps.value().length }} rivaux · {{ totals().played }} matchs ·
+        >{{ opps.value().length }} Opps · {{ totals().played }} matchs ·
         {{ totals().wins }} victoires KC</span
       >
       <span class="line"></span><span class="tick"></span>
@@ -16,10 +16,10 @@
   }
 </section>
 
-<section class="cards" aria-label="Rivaux">
+<section class="cards" aria-label="Opps">
   @if (opps.error()) {
     <p class="state">
-      Impossible de charger les rivaux. L'API est-elle lancée ?
+      Impossible de charger les Opps. L'API est-elle lancée ?
       <button type="button" class="retry" (click)="opps.reload()">
         Réessayer
       </button>
