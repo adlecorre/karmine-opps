@@ -5,10 +5,6 @@
 - [ ] **Détail des games** : la série se déplie déjà avec les champions de
       chaque game. Reste à choisir les données à afficher en priorité
       (vainqueur de chaque game, durée, joueurs, stats…).
-- [ ] **VODs par game** : `getEventDetails` donne pour chaque game ses VODs
-      YouTube officielles avec l'horodatage de début et de fin, et `getGames`
-      (par ids de game) en donne aussi pour 2021-2023. De quoi ouvrir la vidéo
-      au bon moment et se passer de la recherche YouTube (quota).
 - [ ] **Multi-jeux (étape 5b)** : Valorant et Rocket League. Choisir d'abord la
       source de données (Liquipedia, PandaScore, vlr.gg…).
 

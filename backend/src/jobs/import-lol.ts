@@ -11,7 +11,10 @@
 // 5. Complète une seule fois chaque game terminée : patch et champions
 //    (livestats), y compris celles importées lors des passages précédents ;
 //    ajoute les games absentes de l'API (missing-games.ts)
-// 6. Affiche un bilan ; code de sortie 1 en cas d'erreur
+// 6. VODs, vérifiées en ligne à chaque passage : officielle LoL Esports par
+//    game (getEventDetails / getGames) et replay KC par match (chaîne
+//    Karmine Corp Replay, si YOUTUBE_API_KEY est définie)
+// 7. Affiche un bilan ; code de sortie 1 en cas d'erreur
 import { config } from '../config.ts';
 import { pool } from '../db/pool.ts';
 import { createLolApi, FatalApiError, type ScheduleEvent } from './lol/api.ts';
@@ -28,9 +31,17 @@ import {
 } from './lol/extract.ts';
 import { MISSING_GAMES } from './lol/missing-games.ts';
 import { mapLimit } from './lol/pool-limit.ts';
+import {
+  findKcReplays,
+  officialCandidates,
+  type MatchForReplay,
+  type OfficialVod,
+} from './lol/vods.ts';
+import { isVideoOnline, listUploads, youtubeUrl } from './lol/youtube.ts';
 
 const RECENT_DAYS = 14; // un tournoi fini depuis moins longtemps est réimporté
 const CONCURRENCY = 4;
+const KC_REPLAY_CHANNEL = 'UCApmTE4So9oX7sPkDGgSpFQ'; // @KarmineCorpVOD
 
 if (!config.LOL_API_KEY) {
   console.error('❌ LOL_API_KEY manquante (voir backend/.env.example)');
@@ -52,6 +63,10 @@ const stats = {
   datesFromSchedule: 0,
   datesFromLivestats: 0,
   datesGuessed: 0,
+  officialVods: 0,
+  officialVodsDead: 0,
+  kcReplays: 0,
+  kcReplaysChecked: false,
   errors: 0,
 };
 
@@ -127,6 +142,9 @@ async function loadSchedule(tournaments: TournamentRow[]) {
   return byMatch;
 }
 
+// VODs officielles vues dans getEventDetails, par game (utilisées à l'étape 6)
+const officialFromDetails = new Map<string, OfficialVod[]>();
+
 // --- 3-4. Détails et enregistrement d'un match --------------------------------
 async function saveMatch(
   match: ExtractedMatch,
@@ -161,8 +179,8 @@ async function saveMatch(
   const nbGames = match.result ? match.scoreKC + match.scoreOpps : null;
   const { rows } = await pool.query<{ inserted: boolean }>(
     `INSERT INTO matches (id, competition, tournament_id, game, date, result, opps,
-                          nbgames, best_of, score_kc, score_opps, kc_team)
-     VALUES ($1, $2, $3, 'lol', $4, $5, $6, $7, $8, $9, $10, $11)
+                          nbgames, best_of, score_kc, score_opps, kc_team, opps_name)
+     VALUES ($1, $2, $3, 'lol', $4, $5, $6, $7, $8, $9, $10, $11, $12)
      ON CONFLICT (id) DO UPDATE SET
        competition = EXCLUDED.competition,
        tournament_id = EXCLUDED.tournament_id,
@@ -173,7 +191,8 @@ async function saveMatch(
        best_of = COALESCE(EXCLUDED.best_of, matches.best_of),
        score_kc = EXCLUDED.score_kc,
        score_opps = EXCLUDED.score_opps,
-       kc_team = EXCLUDED.kc_team
+       kc_team = EXCLUDED.kc_team,
+       opps_name = COALESCE(EXCLUDED.opps_name, matches.opps_name)
      RETURNING (xmax = 0) AS inserted`,
     [
       match.id,
@@ -187,6 +206,7 @@ async function saveMatch(
       match.scoreKC,
       match.scoreOpps,
       match.kc_team,
+      match.oppName,
     ],
   );
   if (rows[0]?.inserted) stats.inserted++;
@@ -206,6 +226,8 @@ async function saveMatch(
   // Le côté de KC est lu plus tard dans le flux livestats (étape 5) :
   // celui de getEventDetails est souvent inversé.
   for (const game of games) {
+    // Seul getEventDetails donne le début de la game dans la vidéo
+    officialFromDetails.set(game.id, officialCandidates(game.vods));
     await pool.query(
       `INSERT INTO games (id, match_id, number, kc_team_id)
        VALUES ($1, $2, $3, $4)
@@ -317,6 +339,114 @@ async function fetchGameDetails() {
   });
 }
 
+// --- 6. VODs -------------------------------------------------------------------
+// Une vidéo n'est retenue que si YouTube la montre en ligne ; une réponse
+// douteuse (réseau) ne change rien à ce qui est enregistré.
+const onlineChecks = new Map<string, Promise<boolean | null>>();
+function checkOnline(videoId: string) {
+  let check = onlineChecks.get(videoId);
+  if (!check) {
+    check = isVideoOnline(videoId);
+    onlineChecks.set(videoId, check);
+  }
+  return check;
+}
+
+async function updateOfficialVods() {
+  const { rows } = await pool.query<{
+    id: string;
+    vod_youtube_id: string | null;
+    vod_start_s: number | null;
+  }>(
+    `SELECT id, vod_youtube_id, vod_start_s FROM games
+     WHERE id NOT LIKE 'leaguepedia:%'`,
+  );
+  const candidates = new Map(officialFromDetails);
+  const toFetch = rows.map((r) => r.id).filter((id) => !candidates.has(id));
+  const batches: string[][] = [];
+  for (let i = 0; i < toFetch.length; i += 50) {
+    batches.push(toFetch.slice(i, i + 50));
+  }
+  await mapLimit(batches, CONCURRENCY, async (ids) => {
+    try {
+      for (const g of await api.games(ids)) {
+        candidates.set(g.id, officialCandidates(g.vods));
+      }
+    } catch (error) {
+      logError('VODs officielles (getGames)', error);
+    }
+  });
+
+  await mapLimit(rows, 8, async (game) => {
+    const list = candidates.get(game.id);
+    if (!list) return; // getGames en échec : on garde l'existant
+    let chosen: OfficialVod | null = null;
+    let doubt = false;
+    for (const vod of list) {
+      const online = await checkOnline(vod.youtubeId);
+      if (online) {
+        chosen = vod;
+        break;
+      }
+      if (online === null) doubt = true;
+    }
+    if (!chosen && doubt) return;
+    if (!chosen && list.length > 0) stats.officialVodsDead++;
+    if (chosen) stats.officialVods++;
+    // getGames ne donne pas toujours le début : on garde celui déjà connu
+    const startS =
+      chosen?.startS ??
+      (chosen?.youtubeId === game.vod_youtube_id ? game.vod_start_s : null);
+    await pool.query(
+      `UPDATE games SET vod_youtube_id = $2, vod_start_s = $3, vod_locale = $4
+       WHERE id = $1
+         AND (vod_youtube_id, vod_start_s, vod_locale)
+             IS DISTINCT FROM ($2, $3, $4)`,
+      [game.id, chosen?.youtubeId ?? null, startS, chosen?.locale ?? null],
+    );
+  });
+}
+
+async function updateKcReplays() {
+  if (!config.YOUTUBE_API_KEY) {
+    console.log('YOUTUBE_API_KEY absente : replays KC non mis à jour');
+    return;
+  }
+  let videos;
+  try {
+    videos = await listUploads(KC_REPLAY_CHANNEL, config.YOUTUBE_API_KEY);
+  } catch (error) {
+    logError('chaîne Karmine Corp Replay', error);
+    return;
+  }
+  const { rows: matches } = await pool.query<MatchForReplay>(
+    `SELECT id, date, kc_team, opps, opps_name FROM matches
+     WHERE game = 'lol' AND result IS NOT NULL AND date IS NOT NULL`,
+  );
+  const replays = findKcReplays(matches, videos);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM vods');
+    for (const [matchId, video] of replays) {
+      await client.query(
+        `INSERT INTO vods (match_id, provider, url, title, fetched_at)
+         VALUES ($1, 'youtube', $2, $3, now())`,
+        [matchId, youtubeUrl(video.id), video.title],
+      );
+    }
+    await client.query('COMMIT');
+    stats.kcReplays = replays.size;
+    stats.kcReplaysChecked = true;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    logError('replays KC', error);
+  } finally {
+    client.release();
+  }
+}
+
 // --- Programme principal ---------------------------------------------------------
 async function main() {
   const started = Date.now();
@@ -394,6 +524,8 @@ async function main() {
 
   await addMissingGames();
   await fetchGameDetails();
+  await updateOfficialVods();
+  await updateKcReplays();
 
   const s = stats;
   console.log(`
@@ -401,6 +533,7 @@ Bilan (${((Date.now() - started) / 1000).toFixed(1)} s)
   tournois     ${s.tournamentsImported} importé(s), ${s.tournamentsDiscovered} nouveau(x) découvert(s)
   matchs       ${s.inserted} ajouté(s), ${s.updated} mis à jour
   games        ${s.games} (dont ${s.oldGames} retrouvée(s) avant 2024, ${s.missingGames} complétée(s) à la main) ; détail : ${s.gameDetails} complétée(s), ${s.gameDetailsMissing} sans données
+  VODs         ${s.officialVods} game(s) avec VOD officielle (${s.officialVodsDead} sans vidéo en ligne) ; ${s.kcReplaysChecked ? `${s.kcReplays} match(s) avec replay KC` : 'replays KC non mis à jour'}
   dates        ${s.datesFromSchedule} calendrier, ${s.datesFromLivestats} 1re game, ${s.datesGuessed} déduite(s) (id + 1)
   erreurs      ${s.errors}`);
   if (s.errors > 0) process.exitCode = 1;

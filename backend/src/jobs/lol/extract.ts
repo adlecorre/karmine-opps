@@ -21,6 +21,8 @@ export interface ExtractedMatch {
   scoreOpps: number;
   opps: string;
   kc_team: string;
+  /** Nom complet de l'adversaire, ex. 'Vitality.Bee' */
+  oppName: string | null;
   /** Ids LoL Esports des deux équipes : ceux du flux livestats */
   kcTeamId: string | null;
   oppTeamId: string | null;
@@ -55,6 +57,7 @@ export function extractMatchesKC(
             scoreOpps: opponent.result?.gameWins ?? 0,
             opps: opponent.code,
             kc_team: kcTeam.code,
+            oppName: opponent.name ?? null,
             kcTeamId: kcTeam.id ?? null,
             oppTeamId: opponent.id ?? null,
           });

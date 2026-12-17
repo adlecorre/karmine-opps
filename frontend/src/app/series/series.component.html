@@ -79,6 +79,19 @@
           duration(game.duration_s)
         }}</span>
       }
+      @if (game.vod) {
+        <a
+          class="vod"
+          [class.alone]="!game.duration_s"
+          [href]="game.vod"
+          target="_blank"
+          rel="noopener noreferrer"
+          [attr.aria-label]="'VOD officielle de la game ' + (game.number ?? '')"
+          ><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
+            <path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg
+          >VOD</a
+        >
+      }
     </section>
   } @empty {
     <p class="state">Pas de détail disponible pour ce match.</p>

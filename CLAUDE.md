@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Karmine Versus Opps lists Karmine Corp's rivals ("opps") and the matches KC played against each one. UI text, comments and commit messages are in French.
 
 The repo is an npm workspaces monorepo with a single root lockfile. Its workspaces are:
-- `shared/`: TypeScript types only (`Match`, `OppSummary`, `OppDetail`, `Vod`…). They form the API contract between the backend and the frontend. Always import them with `import type` from `@karmine/shared`.
+- `shared/`: TypeScript types only (`Match`, `MatchGame`, `OppSummary`, `OppDetail`…). They form the API contract between the backend and the frontend. Always import them with `import type` from `@karmine/shared`.
 - `backend/`: Express 5 + PostgreSQL (`pg`) in TypeScript, ESM. **There is no build step: Node runs the `.ts` files directly by stripping the types.** As a consequence:
   - relative imports must include the `.ts` extension;
   - only erasable syntax is allowed (`erasableSyntaxOnly`): no `enum`, no `namespace`, no constructor parameter properties;
@@ -40,7 +40,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, then `format:check`, `typecheck`,
 The data flows in one direction: LoL Esports API → import job → Postgres → Express API → Angular.
 
 - **Schema:** `backend/src/db/migrations/` holds numbered SQL files. To change the schema, add a new file; never edit an applied one.
-  - `matches` (with `tournament_id`, `game`, and an FK `competition` → `competitions.code`), `games` and `vods` (YouTube cache; `url` NULL means "searched, nothing found").
+  - `matches` (with `tournament_id`, `game`, and an FK `competition` → `competitions.code`), `games` (with the official VOD: `vod_youtube_id`, `vod_start_s`, `vod_locale`) and `vods` (the KC replay of a match). Both are rewritten by every import.
   - Reference tables: `opps`, `opp_codes`, `opp_disciplines`, `competitions` and `tournaments`. **Adding a rival, team code or tournament is a data change (a new migration), not a code change.**
   - LoL Esports IDs are stored as `TEXT`, because they are too big for JS numbers.
 - **Rival matching:** a match belongs to an opp through an exact join `matches.opps = opp_codes.code`. For example, Vitality is `VIT` + `VITB`.
@@ -55,6 +55,9 @@ The data flows in one direction: LoL Esports API → import job → Postgres →
     - Every HTTP response is checked (`jobs/lol/api.ts`). Network errors, 429 and 5xx are retried. A 401/403 aborts the whole run (`FatalApiError`).
     - Calls run at most 4 at a time (`mapLimit`).
     - A tournament is marked imported only if all of its matches succeeded. The run ends with a summary and exits with code 1 if anything failed.
+  - **VODs** (last step, `jobs/lol/vods.ts` pure matching + `jobs/lol/youtube.ts`). Every link is checked online through YouTube oEmbed (no key, no quota); a doubtful answer (network) leaves the stored value alone.
+    - Official, per game: YouTube VODs from `getEventDetails` (with the start time in the video) or `getGames` (2021-2023, often no start time), French first, then English. The first one online is kept.
+    - KC replay, per match: needs `YOUTUBE_API_KEY`. The import lists the public uploads of the Karmine Corp Replay channel (playlist `UU…`, ~20 quota units) and matches titles: no keyword of another game (RLCS, Valorant, Div2…), a KC marker, the opponent (code, name words, glued names, `ALIASES` for old names such as BDS → SHFT), the competition (LEC → KC, LFL/Masters → KCB; titles often say "Karmine Corp" for KCB, but "Blue" only means KCB), published 12 h before to 10 days after the match. Each video serves once. The channel starts in Feb 2023: no KC replay before.
   - **Columns:** `nbgames` is the number of games actually played (the sum of the scores). `best_of` is the series format; it is null before 2024.
   - **Game details:** each game gets its number and the LoL Esports id of the KC team (`kc_team_id`) from `getEventDetails`. Then, once only (`games.details_fetched_at`, set even when the feed has nothing), the livestats feed gives: KC's side (by matching `kc_team_id` with each side's `esportsTeamId`; the sides in `getEventDetails` are often swapped, never use them), the patch, the 10 participants (`participants` JSONB), and from the last frame (requested with a `startingTime` far past the start) the duration, end-of-game stats per side (`final_stats`) and a deduced `winner_side` (more towers, then inhibitors, then gold: the feed does not say who destroyed the Nexus). Every run completes the games still missing details.
   - **Games of matches from 2023 and earlier** (`findOldGames`): `getEventDetails` no longer knows them, but their game ids follow the match id (id + 1, + 2…, all found within id + nbgames + 2) and the livestats feed still has them. A game is kept only if its two `esportsTeamId` are exactly the two team ids of the match from `getStandings` (`isGameOfMatch`); player tags are unreliable and neighbouring ids belong to other matches. Then the details step above completes them.
@@ -65,12 +68,11 @@ The data flows in one direction: LoL Esports API → import job → Postgres →
   - Routes:
     - `GET /api/health`;
     - `GET /api/opps` and `GET /api/opps/:slug`, which return win/loss records, globally and per competition;
-    - `GET /api/opps/:slug/matches?game=&competition=`;
+    - `GET /api/opps/:slug/matches?game=&competition=`, each match with `vod_kc` and `vod_official` (YouTube URLs, the official one at the start of its first game; per-game `vod` is in the games route);
     - `GET /api/matches/:id/games`: the series game by game, KC's and the opponent's champions ordered top → support, and `kc_won` per game, computed by `services/game-results.ts`: among the win/loss assignments that fit the series score (KC wins exactly `score_kc` games, the last game goes to the series winner), it keeps the one that best agrees with the deduced winners, weighted by how clear-cut each game's end stats are; a game is `null` only if tied assignments disagree on it. A finished match with all its games completed is sent with `Cache-Control: max-age=3600` (then ETag revalidation);
-    - `GET /api/matches/:id/vod`: a YouTube search on the KC replay channels, limited to videos published around the match date, then cached in `vods`.
 - **Frontend:**
   - It only talks to the API, through the relative base `/api` (`API_URL` token in `app/api.ts`); types come from `@karmine/shared`. In production the host must forward `/api` to the backend, or override `API_URL`.
-  - Routes: `/` (rival cards) and `/opps/:slug` (record in the header, per-competition win/loss bars, year grid, filterable match list, on-demand VOD lookup). The slug is lowercased, so old `/opps/Vitality` URLs still work.
+  - Routes: `/` (rival cards) and `/opps/:slug` (record in the header, per-competition win/loss bars, year grid, filterable match list with VOD links: KC replay first, official VOD beside it, and a per-game official VOD in the series). The slug is lowercased, so old `/opps/Vitality` URLs still work.
   - Rival logos come from `opps.logo` in the database: `assets/img/<logo>`.
   - Series: a played match with `has_games` unfolds into `SeriesComponent`. `GamesService` keeps each series in memory, so reopening it makes no request.
   - Champion icons: `frontend/scripts/champion-icons.mts` (run by `prestart` / `prebuild`, or `npm run icons -w frontend`) downloads the latest Data Dragon icons and converts them to 64 px WebP in `src/assets/champions/<id lowercased>.webp` (gitignored, ~1.5 KB each). It skips work when the version is unchanged and never fails the build; `ChampionIconComponent` falls back to the Data Dragon PNG, then to initials.

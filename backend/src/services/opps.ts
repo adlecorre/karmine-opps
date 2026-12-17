@@ -100,6 +100,10 @@ export async function oppExists(slug: string): Promise<boolean> {
   return rowCount === 1;
 }
 
+/** URL YouTube de la VOD officielle d'une game `g`, calée sur son début */
+export const VOD_URL = `'https://www.youtube.com/watch?v=' || g.vod_youtube_id
+  || COALESCE('&t=' || g.vod_start_s || 's', '')`;
+
 export async function getOppMatches(
   slug: string,
   filters: { game?: string; competition?: string },
@@ -108,7 +112,11 @@ export async function getOppMatches(
     `SELECT m.*,
             EXISTS (SELECT 1 FROM games g
                     WHERE g.match_id = m.id AND g.participants IS NOT NULL
-            ) AS has_games
+            ) AS has_games,
+            (SELECT v.url FROM vods v WHERE v.match_id = m.id) AS vod_kc,
+            (SELECT ${VOD_URL} FROM games g
+             WHERE g.match_id = m.id AND g.vod_youtube_id IS NOT NULL
+             ORDER BY g.number NULLS LAST, g.id LIMIT 1) AS vod_official
      FROM matches m JOIN opp_codes c ON c.code = m.opps
      WHERE c.opp_slug = $1
        AND ($2::text IS NULL OR m.game = $2)

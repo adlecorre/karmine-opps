@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db/pool.ts';
 import { gameResults, type GameForResult } from '../services/game-results.ts';
-import { findVod, VodUnavailableError } from '../services/vods.ts';
+import { VOD_URL } from '../services/opps.ts';
 
 const idParams = z.object({ id: z.string().regex(/^\d{1,25}$/) });
 
@@ -23,6 +23,7 @@ interface GameRow {
   patch: string | null;
   participants: (GamePick & { side: Side })[] | null;
   details_fetched_at: Date | null;
+  vod: string | null;
 }
 
 function picks(
@@ -43,7 +44,8 @@ matchesRouter.get('/:id/games', async (req, res) => {
   const { rows } = await pool.query<GameRow>(
     `SELECT m.result, m.score_kc, g.id, g.number, g.kc_side, g.patch,
             g.participants, g.winner_side, g.final_stats, g.duration_s,
-            g.details_fetched_at
+            g.details_fetched_at,
+            CASE WHEN g.vod_youtube_id IS NOT NULL THEN ${VOD_URL} END AS vod
      FROM matches m LEFT JOIN games g ON g.match_id = m.id
      WHERE m.id = $1
      ORDER BY g.number NULLS LAST, g.id`,
@@ -72,6 +74,7 @@ matchesRouter.get('/:id/games', async (req, res) => {
       r.participants,
       r.kc_side && (r.kc_side === 'blue' ? 'red' : 'blue'),
     ),
+    vod: r.vod,
   }));
   // Match terminé et games toutes complétées : la réponse ne bouge plus, sauf
   // correction des données ; une heure de cache, puis revalidation (ETag)
@@ -79,24 +82,4 @@ matchesRouter.get('/:id/games', async (req, res) => {
     match.result !== null && rows.every((r) => r.details_fetched_at);
   res.set('Cache-Control', final ? 'public, max-age=3600' : 'no-cache');
   res.json(games);
-});
-
-matchesRouter.get('/:id/vod', async (req, res) => {
-  const { id } = idParams.parse(req.params);
-  try {
-    const vod = await findVod(id);
-    if (vod === undefined) {
-      res.status(404).json({ error: `Match inconnu : ${id}` });
-    } else if (vod === null) {
-      res.status(404).json({ error: 'Aucune VOD trouvée pour ce match' });
-    } else {
-      res.json(vod);
-    }
-  } catch (error) {
-    if (error instanceof VodUnavailableError) {
-      res.status(503).json({ error: error.message });
-      return;
-    }
-    throw error;
-  }
 });

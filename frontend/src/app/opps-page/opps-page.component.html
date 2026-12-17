@@ -154,9 +154,15 @@
               <span class="num bo">{{
                 m.best_of ? 'BO' + m.best_of : ''
               }}</span>
-              <app-vod-button
-                [matchId]="m.id"
-                [date]="m.date ? ((m.date | date: 'dd.MM.yyyy') ?? '') : ''"
+              <app-vod-links
+                [kc]="m.vod_kc"
+                [official]="m.vod_official"
+                [label]="
+                  (m.kc_team ?? 'KC') +
+                  ' vs ' +
+                  m.opps +
+                  (m.date ? ' du ' + (m.date | date: 'dd.MM.yyyy') : '')
+                "
               />
             } @else {
               <span class="upcoming">À venir</span>

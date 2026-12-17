@@ -49,6 +49,7 @@ export async function fetchJson<T>(
 export interface ApiTeam {
   id?: string;
   code?: string;
+  name?: string;
   result?: { outcome?: 'win' | 'loss' | null; gameWins?: number };
 }
 
@@ -96,10 +97,24 @@ export interface EventDetailsResponse {
           number: number;
           state: string;
           teams?: { id: string; side?: 'blue' | 'red' }[];
+          vods?: ApiVod[];
         }[];
       };
     } | null;
   };
+}
+
+/** VOD officielle d'une game ; startMillis = début de la game dans la vidéo (2024+) */
+export interface ApiVod {
+  parameter: string;
+  locale: string;
+  provider: string;
+  offset?: number;
+  startMillis?: number;
+}
+
+export interface GamesResponse {
+  data: { games: { id: string; vods?: ApiVod[] }[] };
 }
 
 export interface LivestatsParticipant {
@@ -187,6 +202,12 @@ export function createLolApi(apiKey: string) {
         pageToken = pages.older;
       }
       return events;
+    },
+
+    /** VODs officielles de plusieurs games (jusqu'à 50 ids par appel) */
+    async games(ids: string[]) {
+      const r = await get<GamesResponse>('getGames', { id: ids.join(',') });
+      return r.data.games;
     },
 
     /** Horodatage de la première frame d'une game (null si inconnue) */

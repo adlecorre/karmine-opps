@@ -447,7 +447,7 @@ app-series {
   .bo {
     display: none;
   }
-  .match app-vod-button {
+  .match app-vod-links {
     grid-area: vod;
     margin-left: -10px;
   }

@@ -14,13 +14,13 @@ import type { Match, OppDetail } from '@karmine/shared';
 import { API_URL } from '../api';
 import { formatWinrate } from '../format';
 import { SeriesComponent } from '../series/series.component';
-import { VodButtonComponent } from '../vod-button/vod-button.component';
+import { VodLinksComponent } from '../vod-links/vod-links.component';
 
 const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-opps-page',
-  imports: [DatePipe, RouterLink, SeriesComponent, VodButtonComponent],
+  imports: [DatePipe, RouterLink, SeriesComponent, VodLinksComponent],
   templateUrl: './opps-page.component.html',
   styleUrl: './opps-page.component.css',
 })

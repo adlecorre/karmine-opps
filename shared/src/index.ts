@@ -23,6 +23,10 @@ export interface Match {
   game: string;
   /** Détail game par game disponible (GET /api/matches/:id/games) */
   has_games?: boolean;
+  /** Replay de la chaîne Karmine Corp Replay (URL YouTube vérifiée en ligne) */
+  vod_kc?: string | null;
+  /** VOD officielle LoL Esports, au début de la 1re game qui en a une */
+  vod_official?: string | null;
 }
 
 export type Side = 'blue' | 'red';
@@ -50,6 +54,8 @@ export interface MatchGame {
   kc: GamePick[] | null;
   /** Champions de l'adversaire, du top au support ; null si inconnus */
   opp: GamePick[] | null;
+  /** VOD officielle LoL Esports, au début de la game si on le connaît */
+  vod: string | null;
 }
 
 export interface Opp {
@@ -80,12 +86,6 @@ export interface CompetitionRecord extends WinLoss {
 
 export interface OppDetail extends OppSummary {
   byCompetition: CompetitionRecord[];
-}
-
-export interface Vod {
-  provider: 'youtube';
-  url: string;
-  title: string;
 }
 
 export interface ApiError {

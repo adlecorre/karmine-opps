@@ -11,7 +11,8 @@ rivaux, avec bilans, scores et VODs.
 ## Fonctionnalités
 
 - **Bilans** face à chaque Opp, globaux et par compétition.
-- **VODs** : le replay YouTube d'un match, retrouvé à la demande.
+- **VODs** : le replay de la chaîne Karmine Corp Replay et la VOD officielle
+  LoL Esports de chaque game, vérifiés en ligne à chaque import.
 - **Thèmes** clair et sombre, qui suivent le réglage du système.
 - **Import automatique** des matchs depuis l'API LoL Esports.
 
