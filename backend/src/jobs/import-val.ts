@@ -15,12 +15,7 @@ import { pool } from '../db/pool.ts';
 import { createValApi, FatalApiError } from './lol/api.ts';
 import { mapLimit } from './pool-limit.ts';
 import { stageLabel } from './stage.ts';
-import {
-  extractValMatches,
-  kcTeamOf,
-  mapDuration,
-  type ValMatch,
-} from './val/extract.ts';
+import { extractValMatches, kcTeamOf, type ValMatch } from './val/extract.ts';
 import { officialCandidates, type OfficialVod } from './vods/matching.ts';
 import { applyOfficialVods, checkOnline } from './vods/official.ts';
 
@@ -225,14 +220,13 @@ export async function importVal(): Promise<number> {
         const kcSide = game.teams?.find((t) => t.id === kcTeamId)?.side ?? null;
         await pool.query(
           `INSERT INTO games (id, match_id, number, kc_team_id, kc_side,
-                              duration_s, details_fetched_at)
-           VALUES ($1, $2, $3, $4, $5, $6, now())
+                              details_fetched_at)
+           VALUES ($1, $2, $3, $4, $5, now())
            ON CONFLICT (id) DO UPDATE SET
              number = EXCLUDED.number,
              kc_team_id = EXCLUDED.kc_team_id,
-             kc_side = EXCLUDED.kc_side,
-             duration_s = COALESCE(EXCLUDED.duration_s, games.duration_s)`,
-          [game.id, id, game.number, kcTeamId, kcSide, mapDuration(game.vods)],
+             kc_side = EXCLUDED.kc_side`,
+          [game.id, id, game.number, kcTeamId, kcSide],
         );
         candidates.set(game.id, officialCandidates(game.vods));
         stats.maps++;

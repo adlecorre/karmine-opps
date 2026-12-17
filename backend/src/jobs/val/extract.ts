@@ -1,19 +1,5 @@
 // Extraction des matchs Valorant de KC depuis le calendrier (fonctions pures).
-import type { ApiTeam, ApiVod, ScheduleEvent } from '../lol/api.ts';
-
-/**
- * Durée approximative d'une map, en secondes : écart entre les repères de
- * début et de fin de sa VOD (pauses comprises). null si aucune VOD n'en a.
- */
-export function mapDuration(vods: ApiVod[] | undefined): number | null {
-  const vod = (vods ?? []).find(
-    (v) => v.startMillis != null && v.endMillis != null,
-  );
-  if (!vod) return null;
-  const seconds = Math.round((vod.endMillis! - vod.startMillis!) / 1000);
-  // Repères incohérents (VOD coupée, map rejouée…) : on n'affiche rien
-  return seconds >= 600 && seconds <= 5400 ? seconds : null;
-}
+import type { ApiTeam, ScheduleEvent } from '../lol/api.ts';
 
 /** Équipes Valorant de KC : VCT, Blue Stars (VCL / Challengers), Game Changers */
 export type ValKcTeam = 'KC' | 'KCBS' | 'KCGC';
