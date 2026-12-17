@@ -108,6 +108,7 @@ export interface LivestatsParticipant {
 }
 
 interface LivestatsTeam {
+  esportsTeamId?: string;
   participantMetadata?: LivestatsParticipant[];
 }
 
@@ -117,7 +118,23 @@ export interface LivestatsResponse {
     blueTeamMetadata?: LivestatsTeam;
     redTeamMetadata?: LivestatsTeam;
   };
-  frames?: { rfc460Timestamp?: string }[];
+  frames?: LivestatsFrame[];
+}
+
+export interface LivestatsTeamFrame {
+  totalKills?: number;
+  towers?: number;
+  inhibitors?: number;
+  totalGold?: number;
+  barons?: number;
+  dragons?: string[];
+}
+
+export interface LivestatsFrame {
+  rfc460Timestamp?: string;
+  gameState?: string;
+  blueTeam?: LivestatsTeamFrame;
+  redTeam?: LivestatsTeamFrame;
 }
 
 // --- Appels ---
@@ -187,9 +204,19 @@ export function createLolApi(apiKey: string) {
      * et premières frames. null si l'API n'a rien pour cette game ;
      * les erreurs passagères (429, 5xx, réseau) sont propagées.
      */
-    async gameWindow(gameId: string): Promise<LivestatsResponse | null> {
+    async gameWindow(
+      gameId: string,
+      startingTime?: Date,
+    ): Promise<LivestatsResponse | null> {
+      // L'API attend un horodatage arrondi à 10 s ; au-delà de la fin de la
+      // game, elle renvoie les dernières frames.
+      const query = startingTime
+        ? `?startingTime=${new Date(Math.floor(startingTime.getTime() / 10_000) * 10_000).toISOString()}`
+        : '';
       try {
-        return await fetchJson<LivestatsResponse>(`${LIVESTATS}/${gameId}`);
+        return await fetchJson<LivestatsResponse>(
+          `${LIVESTATS}/${gameId}${query}`,
+        );
       } catch (error) {
         // 204 (corps vide → SyntaxError), 403, 404 : pas de stats
         if (error instanceof SyntaxError || error instanceof FatalApiError) {

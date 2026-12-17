@@ -16,6 +16,8 @@ import { createLolApi, FatalApiError, type ScheduleEvent } from './lol/api.ts';
 import {
   extractMatchesKC,
   extractParticipants,
+  gameEnd,
+  sideOf,
   KC_CODES,
   shortPatch,
   tournamentName,
@@ -195,15 +197,17 @@ async function saveMatch(
   const kcTeamId = event?.match?.teams?.find((t) =>
     KC_CODES.includes(t.code ?? ''),
   )?.id;
+  // Le côté de KC est lu plus tard dans le flux livestats (étape 5) :
+  // celui de getEventDetails est souvent inversé.
   for (const game of games) {
-    const kcSide = game.teams?.find((t) => t.id === kcTeamId)?.side ?? null;
     await pool.query(
-      `INSERT INTO games (id, match_id, number, kc_side) VALUES ($1, $2, $3, $4)
+      `INSERT INTO games (id, match_id, number, kc_team_id)
+       VALUES ($1, $2, $3, $4)
        ON CONFLICT (id) DO UPDATE SET
          match_id = EXCLUDED.match_id,
          number = EXCLUDED.number,
-         kc_side = COALESCE(EXCLUDED.kc_side, games.kc_side)`,
-      [game.id, match.id, game.number, kcSide],
+         kc_team_id = COALESCE(EXCLUDED.kc_team_id, games.kc_team_id)`,
+      [game.id, match.id, game.number, kcTeamId ?? null],
     );
     stats.games++;
   }
@@ -211,22 +215,35 @@ async function saveMatch(
 
 // --- 5. Détail des games (une seule fois par game) -------------------------------
 async function fetchGameDetails() {
-  const { rows } = await pool.query<{ id: string }>(
-    'SELECT id FROM games WHERE details_fetched_at IS NULL',
+  const { rows } = await pool.query<{ id: string; kc_team_id: string | null }>(
+    'SELECT id, kc_team_id FROM games WHERE details_fetched_at IS NULL',
   );
   if (rows.length > 0) console.log(`${rows.length} game(s) à compléter`);
-  await mapLimit(rows, CONCURRENCY, async ({ id }) => {
+  await mapLimit(rows, CONCURRENCY, async ({ id, kc_team_id }) => {
     try {
       const window = await api.gameWindow(id);
       const participants = extractParticipants(window);
+      // Dernières frames : on demande un instant bien après le début
+      const first = window?.frames?.[0];
+      const startTs = first?.rfc460Timestamp;
+      const endWindow = startTs
+        ? await api.gameWindow(id, new Date(Date.parse(startTs) + 3 * 3600_000))
+        : null;
+      const end = gameEnd(first, endWindow?.frames?.at(-1));
       // Marquée même sans données : une game finie n'en aura pas plus tard
       await pool.query(
-        `UPDATE games SET participants = $2, patch = $3, details_fetched_at = now()
+        `UPDATE games SET participants = $2, patch = $3, winner_side = $4,
+                          duration_s = $5, final_stats = $6, kc_side = $7,
+                          details_fetched_at = now()
          WHERE id = $1`,
         [
           id,
           participants.length ? JSON.stringify(participants) : null,
           shortPatch(window?.gameMetadata?.patchVersion),
+          end?.winnerSide ?? null,
+          end?.durationS ?? null,
+          end ? JSON.stringify(end.stats) : null,
+          sideOf(window, kc_team_id),
         ],
       );
       if (participants.length) stats.gameDetails++;

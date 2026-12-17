@@ -68,9 +68,16 @@ export class OppsPageComponent {
     computation: () => new Set(),
   });
 
-  protected readonly competitions = computed(() =>
-    (this.detail.value()?.byCompetition ?? []).map((c) => c.competition),
-  );
+  /** Compétitions du filtre, avec le nombre de matchs (à venir compris) */
+  protected readonly competitions = computed(() => {
+    const counts = new Map<string, number>();
+    for (const m of this.matches.value()) {
+      counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+    }
+    return [...counts]
+      .sort(([, a], [, b]) => b - a)
+      .map(([name, count]) => ({ name, count }));
+  });
 
   protected readonly filtered = computed(() => {
     const comp = this.competition();

@@ -103,16 +103,16 @@
             [attr.aria-pressed]="competition() === null"
             (click)="competition.set(null)"
           >
-            Toutes
+            Toutes <span class="count">{{ matches.value().length }}</span>
           </button>
-          @for (c of competitions(); track c) {
+          @for (c of competitions(); track c.name) {
             <button
               type="button"
               class="chip"
-              [attr.aria-pressed]="competition() === c"
-              (click)="competition.set(c)"
+              [attr.aria-pressed]="competition() === c.name"
+              (click)="competition.set(c.name)"
             >
-              {{ c }}
+              {{ c.name }} <span class="count">{{ c.count }}</span>
             </button>
           }
         </div>
@@ -159,9 +159,12 @@
                 class="toggle"
                 [attr.aria-expanded]="expanded().has(m.id)"
                 [attr.aria-controls]="'series-' + m.id"
+                [attr.aria-label]="
+                  (expanded().has(m.id) ? 'Masquer' : 'Afficher') +
+                  ' les games du match'
+                "
                 (click)="toggle(m.id)"
               >
-                Games
                 <svg
                   viewBox="0 0 16 16"
                   width="12"

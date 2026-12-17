@@ -56,7 +56,7 @@ The data flows in one direction: LoL Esports API → import job → Postgres →
     - Calls run at most 4 at a time (`mapLimit`).
     - A tournament is marked imported only if all of its matches succeeded. The run ends with a summary and exits with code 1 if anything failed.
   - **Columns:** `nbgames` is the number of games actually played (the sum of the scores). `best_of` is the series format; it is null before 2024.
-  - **Game details:** each game gets its number and KC's side from `getEventDetails`, then, once only (`games.details_fetched_at`, set even when the feed has nothing), its patch and the 10 participants (`games.participants` JSONB: side, role, Data Dragon champion id, player) from the livestats feed. Every run completes the games still missing them. Games exist only from 2024 (the API no longer returns earlier game ids).
+  - **Game details:** each game gets its number and the LoL Esports id of the KC team (`kc_team_id`) from `getEventDetails`. Then, once only (`games.details_fetched_at`, set even when the feed has nothing), the livestats feed gives: KC's side (by matching `kc_team_id` with each side's `esportsTeamId`; the sides in `getEventDetails` are often swapped, never use them), the patch, the 10 participants (`participants` JSONB), and from the last frame (requested with a `startingTime` far past the start) the duration, end-of-game stats per side (`final_stats`) and a deduced `winner_side` (more towers, then inhibitors, then gold: the feed does not say who destroyed the Nexus). Every run completes the games still missing details. Games exist only from 2024.
 - **API** (`app.ts` builds the app, `server.ts` listens):
   - Middleware: helmet, gzip compression, CORS restricted to `CORS_ORIGIN`, a rate limit of 120 requests per minute per IP on `/api`.
   - Errors: a zod `parse` failure becomes a 400. Any other error is a 500, logged by the central error handler.
@@ -64,7 +64,7 @@ The data flows in one direction: LoL Esports API → import job → Postgres →
     - `GET /api/health`;
     - `GET /api/opps` and `GET /api/opps/:slug`, which return win/loss records, globally and per competition;
     - `GET /api/opps/:slug/matches?game=&competition=`;
-    - `GET /api/matches/:id/games`: the series game by game, KC's and the opponent's champions ordered top → support. A finished match with all its games completed is sent with a one-day `Cache-Control`;
+    - `GET /api/matches/:id/games`: the series game by game, KC's and the opponent's champions ordered top → support, and `kc_won` per game: a one-game series takes the match result; otherwise the deduced winners are kept only if they match the series score (count of KC wins, last game to the series winner), else every game is `null`. A finished match with all its games completed is sent with `Cache-Control: max-age=3600` (then ETag revalidation);
     - `GET /api/matches/:id/vod`: a YouTube search on the KC replay channels, limited to videos published around the match date, then cached in `vods`.
 - **Frontend:**
   - It only talks to the API, through the relative base `/api` (`API_URL` token in `app/api.ts`); types come from `@karmine/shared`. In production the host must forward `/api` to the backend, or override `API_URL`.

@@ -42,6 +42,10 @@ export interface MatchGame {
   kc_side: Side | null;
   /** Patch court, ex. '16.20' */
   patch: string | null;
+  /** Game gagnée par KC ; null si on ne peut pas le dire avec certitude */
+  kc_won: boolean | null;
+  /** Durée approximative en secondes */
+  duration_s: number | null;
   /** Champions de KC, du top au support ; null si inconnus */
   kc: GamePick[] | null;
   /** Champions de l'adversaire, du top au support ; null si inconnus */

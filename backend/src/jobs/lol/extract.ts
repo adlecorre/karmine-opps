@@ -1,7 +1,9 @@
 // Fonctions pures (sans réseau ni base) : faciles à tester.
 import type {
   ApiTeam,
+  LivestatsFrame,
   LivestatsParticipant,
+  LivestatsTeamFrame,
   LivestatsResponse,
   StandingsResponse,
 } from './api.ts';
@@ -99,4 +101,68 @@ export function extractParticipants(
 export function shortPatch(version: string | undefined): string | null {
   const m = version?.match(/^(\d+)\.(\d+)/);
   return m ? `${m[1]}.${m[2]}` : null;
+}
+
+export interface SideStats {
+  kills: number;
+  towers: number;
+  inhibitors: number;
+  gold: number;
+  barons: number;
+  dragons: number;
+}
+
+export interface GameEnd {
+  winnerSide: 'blue' | 'red' | null;
+  durationS: number | null;
+  stats: { blue: SideStats; red: SideStats };
+}
+
+const sideStats = (t: LivestatsTeamFrame | undefined): SideStats => ({
+  kills: t?.totalKills ?? 0,
+  towers: t?.towers ?? 0,
+  inhibitors: t?.inhibitors ?? 0,
+  gold: t?.totalGold ?? 0,
+  barons: t?.barons ?? 0,
+  dragons: t?.dragons?.length ?? 0,
+});
+
+/**
+ * Fin d'une game à partir de sa dernière frame (état « finished »).
+ * Le flux ne dit pas qui a détruit le Nexus : le vainqueur est déduit
+ * (plus de tours, puis d'inhibiteurs, puis d'or). null si la game n'est
+ * pas finie dans le flux.
+ */
+export function gameEnd(
+  first: LivestatsFrame | undefined,
+  last: LivestatsFrame | undefined,
+): GameEnd | null {
+  if (last?.gameState !== 'finished') return null;
+  const blue = sideStats(last.blueTeam);
+  const red = sideStats(last.redTeam);
+  const diff =
+    blue.towers - red.towers ||
+    blue.inhibitors - red.inhibitors ||
+    blue.gold - red.gold;
+  const start = first?.rfc460Timestamp
+    ? Date.parse(first.rfc460Timestamp)
+    : NaN;
+  const end = last.rfc460Timestamp ? Date.parse(last.rfc460Timestamp) : NaN;
+  return {
+    winnerSide: diff > 0 ? 'blue' : diff < 0 ? 'red' : null,
+    durationS: end > start ? Math.round((end - start) / 1000) : null,
+    stats: { blue, red },
+  };
+}
+
+/** Côté de l'équipe `teamId` d'après les métadonnées livestats. */
+export function sideOf(
+  window: LivestatsResponse | null,
+  teamId: string | null,
+): 'blue' | 'red' | null {
+  const meta = window?.gameMetadata;
+  if (!teamId || !meta) return null;
+  if (meta.blueTeamMetadata?.esportsTeamId === teamId) return 'blue';
+  if (meta.redTeamMetadata?.esportsTeamId === teamId) return 'red';
+  return null;
 }

@@ -13,6 +13,13 @@
   @for (game of games.value(); track game.id) {
     <section class="game" [attr.aria-label]="'Game ' + (game.number ?? '')">
       <span class="game-number mono">G{{ game.number ?? '?' }}</span>
+      @if (game.kc_won === true) {
+        <span class="pill win" aria-label="Game gagnée">V</span>
+      } @else if (game.kc_won === false) {
+        <span class="pill" aria-label="Game perdue">D</span>
+      } @else {
+        <span class="pill unknown" aria-label="Résultat inconnu">?</span>
+      }
       @if (game.kc && game.opp) {
         <!-- Le liseré de chaque équipe indique son côté (bleu ou rouge) -->
         <div class="team" [class]="game.kc_side">
@@ -54,16 +61,10 @@
         <p class="none">Compositions indisponibles pour cette game.</p>
       }
       @if (game.patch) {
-        <span class="patch mono">{{ game.patch }}</span>
+        <span class="patch mono">Patch {{ game.patch }}</span>
       }
     </section>
   } @empty {
     <p class="state">Pas de détail disponible pour ce match.</p>
-  }
-  @if (games.value()?.length) {
-    <p class="legend mono" aria-hidden="true">
-      <span class="swatch blue"></span>côté bleu
-      <span class="swatch red"></span>côté rouge
-    </p>
   }
 }
