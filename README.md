@@ -1,30 +1,44 @@
-# KarmineVersusOpps
+# KC vs Opps
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 16.1.4.
+Le tableau de chasse de la Karmine Corp : tous les matchs de KC contre ses
+rivaux, avec bilans, scores et VODs.
 
-## Development server
+> Site de fan **non officiel**, sans lien avec Karmine Corp ni avec les équipes
+> citées.
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+![Page d'accueil de KC vs Opps](docs/apercu.png)
 
-## Code scaffolding
+## Fonctionnalités
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+- **Bilans** face à chaque Opp, globaux et par compétition.
+- **VODs** : le replay YouTube d'un match, retrouvé à la demande.
+- **Thèmes** clair et sombre, qui suivent le réglage du système.
+- **Import automatique** des matchs depuis l'API LoL Esports.
 
-## Build
+## Stack
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+Angular (front), Express + PostgreSQL (API et import), le tout en TypeScript
+dans un monorepo npm.
 
-## Running unit tests
+## Lancer en local
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+Prérequis : Node.js (version dans `.nvmrc`) et une base PostgreSQL.
 
-## Running end-to-end tests
+```bash
+npm install
+cp backend/.env.example backend/.env   # puis remplir les valeurs
+npm run db:migrate && npm run import
+npm run start:api                      # puis, dans un autre terminal :
+npm run start:front                    # http://localhost:4200
+```
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
+## Feuille de route
 
-## Further help
+Voir [RAF.md](RAF.md).
 
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.io/cli) page.
+## Crédits
 
-## Droits d'auteur
-<a target="_blank" href="https://icons8.com/icon/Vg63URCXiYXv/rocket-league">Rocket League</a> icône par <a target="_blank" href="https://icons8.com">Icons8</a>
+- Données : API LoL Esports (non officielle) et YouTube.
+- <a target="_blank" href="https://icons8.com/icon/Vg63URCXiYXv/rocket-league">Rocket League</a>
+  icône par <a target="_blank" href="https://icons8.com">Icons8</a>.
+- Les logos et noms d'équipes appartiennent à leurs propriétaires respectifs.
