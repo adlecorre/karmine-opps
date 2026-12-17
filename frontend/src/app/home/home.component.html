@@ -1,51 +1,152 @@
-<section class="hero">
-  <p class="eyebrow">Tableau de chasse</p>
-  <h1 class="display">Karmine Corp face à ses Opps.</h1>
-  <p class="lead">
-    Chaque match de KC contre ses rivaux sur LoL et Valorant : bilans, scores,
-    compositions et VODs.
-  </p>
-  @if (opps.hasValue() && opps.value().length) {
-    <div class="measure mono" aria-hidden="true">
-      <span class="tick"></span><span class="line"></span>
-      <span
-        >{{ opps.value().length }} Opps · {{ totals().played }} matchs ·
-        {{ totals().wins }} victoires KC</span
-      >
-      <span class="line"></span><span class="tick"></span>
+<div
+  class="water"
+  [class.quake]="quaking()"
+  [style.--surface]="levels()[0]?.top"
+>
+  <section class="sky mat">
+    <div class="container hero">
+      <p class="eyebrow">Tableau de chasse</p>
+      <h1 class="display">Karmine Corp face à ses Opps.</h1>
+      <p class="lead">
+        Chaque match de KC contre ses rivaux sur LoL et Valorant : bilans,
+        scores, compositions et VODs.
+      </p>
+      @if (overview.hasValue() && overview.value().opps.length) {
+        <div class="measure mono" aria-hidden="true">
+          <span class="tick"></span><span class="line"></span>
+          <span
+            >{{ overview.value().opps.length }} Opps ·
+            {{ totals().played }} matchs · {{ totals().wins }} victoires
+            KC</span
+          >
+          <span class="line"></span><span class="tick"></span>
+        </div>
+        <p class="dive mono" aria-hidden="true">Plonger ↓</p>
+      }
+      @if (overview.error()) {
+        <p class="state">
+          Impossible de charger les Opps. L'API est-elle lancée ?
+          <button type="button" class="retry" (click)="overview.reload()">
+            Réessayer
+          </button>
+        </p>
+      } @else if (overview.isLoading() && !overview.value().opps.length) {
+        <p class="state mono">Chargement…</p>
+      }
     </div>
-  }
-</section>
-
-<section class="cards" aria-label="Opps">
-  @if (opps.error()) {
-    <p class="state">
-      Impossible de charger les Opps. L'API est-elle lancée ?
-      <button type="button" class="retry" (click)="opps.reload()">
-        Réessayer
-      </button>
-    </p>
-  } @else if (opps.isLoading() && !opps.value().length) {
-    <p class="state mono">Chargement…</p>
-  }
-  @for (opp of opps.value(); track opp.slug) {
-    <a class="card" [routerLink]="['/opps', opp.slug]">
-      <div class="card-top">
-        <img class="card-logo" [src]="'assets/img/' + opp.logo" alt="" />
-        <span class="mono codes">{{ opp.codes.join(' · ') }}</span>
-      </div>
-      <h2 class="card-name">{{ opp.name }}</h2>
-      <app-gauge
-        class="card-gauge"
-        [winrate]="opp.record.winrate"
-        [label]="wrLabel(opp)"
+    <svg
+      class="waves"
+      viewBox="0 0 2400 120"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        class="wave faint"
+        d="M0 20 Q150 8 300 20 T600 20 T900 20 T1200 20 T1500 20 T1800 20 T2100 20 T2400 20"
       />
-      <span class="mono"
-        >{{ opp.record.wins }} V · {{ opp.record.losses }} D ·
-        {{ opp.record.played }} matchs</span
-      >
-      <span class="disciplines">{{ opp.disciplines.join(' · ') }}</span>
-      <span class="cta">Voir les confrontations →</span>
-    </a>
+      <path
+        class="wave"
+        d="M0 70 Q100 56 200 70 T400 70 T600 70 T800 70 T1000 70 T1200 70 T1400 70 T1600 70 T1800 70 T2000 70 T2200 70 T2400 70"
+      />
+    </svg>
+    <svg
+      class="waves slow"
+      viewBox="0 0 2400 120"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        class="wave faint"
+        d="M0 50 Q200 36 400 50 T800 50 T1200 50 T1600 50 T2000 50 T2400 50"
+      />
+      <path
+        class="wave"
+        d="M0 100 Q120 88 240 100 T480 100 T720 100 T960 100 T1200 100 T1440 100 T1680 100 T1920 100 T2160 100 T2400 100"
+      />
+    </svg>
+  </section>
+
+  @for (level of levels(); track level.rank; let last = $last) {
+    <section
+      #zone
+      class="level"
+      [class.rumble]="last && inAbyss()"
+      [attr.data-tone]="level.tone"
+      [style.--top]="level.top"
+      [style.--bottom]="level.bottom"
+      [attr.aria-labelledby]="'level-' + level.rank"
+    >
+      <div class="fx" aria-hidden="true"></div>
+      <div class="container level-inner">
+        <header class="level-head">
+          <span class="depth mono">−{{ level.depthLabel }}</span>
+          <span class="leader" aria-hidden="true"></span>
+          <h2 class="level-name display" [id]="'level-' + level.rank">
+            {{ level.name }}
+          </h2>
+          <p class="tagline">{{ level.tagline }}</p>
+        </header>
+
+        @if (level.opps.length) {
+          <ul class="drift">
+            @for (opp of level.opps; track opp.slug) {
+              <li
+                [style.--dy]="opp.float.dy"
+                [style.--rot]="opp.float.rot"
+                [style.--delay]="opp.float.delay"
+              >
+                <a
+                  class="obj"
+                  [routerLink]="['/opps', opp.slug]"
+                  [attr.aria-label]="opp.name + '. ' + wrLabel(opp)"
+                >
+                  <span class="porthole">
+                    <!-- Anneau du bilan : victoires de KC en bleu, défaites en rouge -->
+                    <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+                      <circle
+                        class="ring-track"
+                        [class.played]="opp.record.played > 0"
+                        cx="50"
+                        cy="50"
+                        r="47"
+                        pathLength="100"
+                      />
+                      @if (opp.record.winrate) {
+                        <circle
+                          class="ring-win"
+                          cx="50"
+                          cy="50"
+                          r="47"
+                          pathLength="100"
+                          [attr.stroke-dasharray]="opp.record.winrate + ' 100'"
+                        />
+                      }
+                    </svg>
+                    <img [src]="'assets/img/' + opp.logo" alt="" />
+                  </span>
+                  <span class="obj-name">{{ opp.name }}</span>
+                  <span class="reveal mono" aria-hidden="true">
+                    <span class="wr">{{ opp.wr }}</span>
+                    <span
+                      >{{ opp.record.wins }} V · {{ opp.record.losses }} D</span
+                    >
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="empty">Personne, pour l'instant.</p>
+        }
+      </div>
+    </section>
   }
-</section>
+</div>
+
+<app-depth-hud
+  [levels]="levels()"
+  [sections]="sectionEls()"
+  [current]="current()"
+  [abyss]="inAbyss()"
+  [quaking]="quaking()"
+/>

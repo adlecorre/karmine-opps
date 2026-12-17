@@ -92,7 +92,8 @@ body {
 }
 
 body,
-.band {
+.band,
+.mat {
   color: var(--fg);
   background-color: var(--bg);
   background-image:
@@ -115,7 +116,6 @@ body {
   line-height: 1.5;
 }
 
-/* En thème sombre le bandeau se fond dans la page */
 /* Bandeau du thème Nuit : navy des panneaux, un ton au-dessus de la page,
    souligné d'un filet lavande */
 [data-theme='dark'] .band {
@@ -213,4 +213,31 @@ a {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Accueil en profondeur : sous l'eau, la page finit dans le noir des abysses
+   (pied de page compris), et la barre de défilement vire au rouge quand les
+   abysses prennent le dessus. */
+html.depths body {
+  background: #080203;
+}
+
+/* Le pied de page se pose sur le bas des abysses (transparent, au-dessus de
+   la lueur) au lieu de les couper net */
+html.depths main.main {
+  padding-bottom: 0;
+}
+
+html.depths footer {
+  position: relative;
+  z-index: 1;
+  margin-top: -11rem;
+  /* place pour la sonde de profondeur, en bas à droite */
+  padding-bottom: 5.5rem;
+  --head: rgb(255 59 48 / 45%);
+  --muted: rgb(243 227 224 / 60%);
+}
+
+html.depths-abyss {
+  scrollbar-color: #ff3b30 #080203;
 }

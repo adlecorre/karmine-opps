@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   getOppDetail,
   getOppMatches,
-  getOppSummaries,
+  getOppsOverview,
   oppExists,
 } from '../services/opps.ts';
 
@@ -16,7 +16,7 @@ const matchFilters = z.object({
 export const oppsRouter = Router();
 
 oppsRouter.get('/', async (_req, res) => {
-  res.json(await getOppSummaries());
+  res.json(await getOppsOverview());
 });
 
 oppsRouter.get('/:slug', async (req, res) => {

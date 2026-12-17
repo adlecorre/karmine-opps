@@ -68,6 +68,15 @@ export interface Opp {
   codes: string[];
   /** Disciplines où il est un rival, ex. 'League of Legends (LFL)' */
   disciplines: string[];
+  /** Rang de son niveau de profondeur (DepthLevel.rank), 0 = surface */
+  depth: number;
+}
+
+/** Niveau de l'accueil, de la surface (rang 0) aux abysses (dernier rang). */
+export interface DepthLevel {
+  rank: number;
+  name: string;
+  tagline: string;
 }
 
 export interface WinLoss {
@@ -80,6 +89,12 @@ export interface WinLoss {
 
 export interface OppSummary extends Opp {
   record: WinLoss;
+}
+
+/** Réponse de GET /api/opps : les niveaux et les Opps, en une requête. */
+export interface OppsOverview {
+  levels: DepthLevel[];
+  opps: OppSummary[];
 }
 
 export interface CompetitionRecord extends WinLoss {

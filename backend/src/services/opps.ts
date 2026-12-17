@@ -1,10 +1,12 @@
 // Accès aux rivaux et calcul de leurs bilans face à KC.
 import type {
   CompetitionRecord,
+  DepthLevel,
   Match,
   Opp,
   OppDetail,
   OppSummary,
+  OppsOverview,
   WinLoss,
 } from '@karmine/shared';
 import { pool } from '../db/pool.ts';
@@ -37,7 +39,7 @@ const WIN_LOSS = `
 
 async function listOpps(slug?: string): Promise<Opp[]> {
   const { rows } = await pool.query<Opp>(
-    `SELECT o.slug, o.name, o.logo,
+    `SELECT o.slug, o.name, o.logo, o.depth,
             coalesce((SELECT array_agg(c.code ORDER BY c.code)
                       FROM opp_codes c WHERE c.opp_slug = o.slug), '{}') AS codes,
             coalesce((SELECT array_agg(d.label ORDER BY d.position)
@@ -50,20 +52,24 @@ async function listOpps(slug?: string): Promise<Opp[]> {
   return rows;
 }
 
-export async function getOppSummaries(): Promise<OppSummary[]> {
-  const [opps, { rows: records }] = await Promise.all([
+export async function getOppsOverview(): Promise<OppsOverview> {
+  const [opps, { rows: records }, { rows: levels }] = await Promise.all([
     listOpps(),
     pool.query<WinLossRow & { opp_slug: string }>(
       `SELECT c.opp_slug, ${WIN_LOSS}
        FROM matches m JOIN opp_codes c ON c.code = m.opps
        GROUP BY c.opp_slug`,
     ),
+    pool.query<DepthLevel>(
+      'SELECT rank, name, tagline FROM depth_levels ORDER BY rank',
+    ),
   ]);
   const bySlug = new Map(records.map((r) => [r.opp_slug, r]));
-  return opps.map((opp) => ({
+  const summaries: OppSummary[] = opps.map((opp) => ({
     ...opp,
     record: toWinLoss(bySlug.get(opp.slug)),
   }));
+  return { levels, opps: summaries };
 }
 
 export async function getOppDetail(slug: string): Promise<OppDetail | null> {
