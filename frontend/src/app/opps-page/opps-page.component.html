@@ -31,8 +31,8 @@
     <section class="record" aria-label="Bilan">
       <p class="display winrate">{{ fmt(d.record.winrate) }}</p>
       <p class="record-sub">
-        <b>{{ d.record.wins }}</b> victoires ·
-        <b>{{ d.record.losses }}</b> défaites
+        <b>{{ d.record.wins }}</b> victoire{{ d.record.wins > 1 ? 's' : '' }} ·
+        <b>{{ d.record.losses }}</b> défaite{{ d.record.losses > 1 ? 's' : '' }}
       </p>
       <div
         class="ratio"
