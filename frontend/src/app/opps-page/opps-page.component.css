@@ -63,9 +63,10 @@
   align-items: center;
   gap: 0.5rem;
   padding: 1.75rem;
-  border: 1.5px solid var(--head);
   border-radius: 6px;
-  color: var(--head);
+  /* Même fond que les panneaux ; bleu KC lisible sur l'ivoire dans les deux thèmes */
+  background: var(--panel);
+  color: var(--kc-blue);
 }
 
 .gauge-box app-gauge {
