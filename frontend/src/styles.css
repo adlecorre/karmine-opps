@@ -116,8 +116,11 @@ body {
 }
 
 /* En thème sombre le bandeau se fond dans la page */
+/* Bandeau du thème Nuit : navy des panneaux, un ton au-dessus de la page,
+   souligné d'un filet lavande */
 [data-theme='dark'] .band {
-  background: none;
+  --bg: var(--panel);
+  box-shadow: inset 0 -1px 0 var(--win);
 }
 
 .container {
