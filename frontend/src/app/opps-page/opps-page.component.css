@@ -258,6 +258,13 @@
   min-width: 8rem;
 }
 
+.kc-team {
+  /* Angular retire l'espace entre deux balises séparées par un saut de ligne */
+  margin-right: 0.3em;
+  color: var(--kc-blue);
+  font-weight: 600;
+}
+
 .vs {
   opacity: 0.7;
 }

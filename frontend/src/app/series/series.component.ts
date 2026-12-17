@@ -27,6 +27,13 @@ export class SeriesComponent {
     return side && (side === 'blue' ? 'red' : 'blue');
   }
 
+  /** « KC Canna » → « Canna » (le tag d'équipe est déjà affiché) */
+  protected playerName(player: string | null): string {
+    if (!player) return '';
+    const space = player.indexOf(' ');
+    return space > 0 ? player.slice(space + 1) : player;
+  }
+
   protected sideLabel(side: Side | null): string {
     return side === 'blue' ? 'bleu' : side === 'red' ? 'rouge' : 'inconnu';
   }

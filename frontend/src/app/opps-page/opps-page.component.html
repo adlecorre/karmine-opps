@@ -131,8 +131,8 @@
             }}</span>
             <span class="comp">{{ m.competition }}</span>
             <span class="teams"
-              >{{ m.kc_team ?? 'KC' }} <span class="vs">vs</span>
-              {{ m.opps }}</span
+              ><span class="kc-team">{{ m.kc_team ?? 'KC' }}</span>
+              <span class="vs">vs</span> {{ m.opps }}</span
             >
             @if (m.result) {
               <span class="mono score"

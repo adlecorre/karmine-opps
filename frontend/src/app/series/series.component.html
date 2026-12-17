@@ -22,7 +22,7 @@
       }
       @if (game.kc && game.opp) {
         <!-- Le liseré de chaque équipe indique son côté (bleu ou rouge) -->
-        <div class="team" [class]="game.kc_side">
+        <div class="team kc" [class]="game.kc_side">
           <span class="team-name mono"
             >{{ kcTeam() ?? 'KC'
             }}<span class="sr-only">
@@ -31,11 +31,14 @@
           >
           <div class="picks">
             @for (p of game.kc; track p.role) {
-              <app-champion-icon
-                [champion]="p.champion"
-                [player]="p.player"
-                [patch]="game.patch"
-              />
+              <figure class="pick">
+                <app-champion-icon
+                  [champion]="p.champion"
+                  [player]="p.player"
+                  [patch]="game.patch"
+                />
+                <figcaption>{{ playerName(p.player) }}</figcaption>
+              </figure>
             }
           </div>
         </div>
@@ -49,11 +52,14 @@
           >
           <div class="picks">
             @for (p of game.opp; track p.role) {
-              <app-champion-icon
-                [champion]="p.champion"
-                [player]="p.player"
-                [patch]="game.patch"
-              />
+              <figure class="pick">
+                <app-champion-icon
+                  [champion]="p.champion"
+                  [player]="p.player"
+                  [patch]="game.patch"
+                />
+                <figcaption>{{ playerName(p.player) }}</figcaption>
+              </figure>
             }
           </div>
         </div>
@@ -61,7 +67,7 @@
         <p class="none">Compositions indisponibles pour cette game.</p>
       }
       @if (game.patch) {
-        <span class="patch mono">Patch {{ game.patch }}</span>
+        <span class="patch mono" title="Patch">{{ game.patch }}</span>
       }
     </section>
   } @empty {

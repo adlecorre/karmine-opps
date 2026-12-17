@@ -51,6 +51,29 @@
   gap: 4px;
 }
 
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: calc(var(--icon-size, 40px) + 12px);
+  margin: 0;
+}
+
+.pick figcaption {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.625rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.team.kc .team-name {
+  color: var(--kc-blue);
+}
+
 .vs {
   font-size: 0.875rem;
   opacity: 0.6;

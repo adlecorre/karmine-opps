@@ -64,7 +64,7 @@ The data flows in one direction: LoL Esports API → import job → Postgres →
     - `GET /api/health`;
     - `GET /api/opps` and `GET /api/opps/:slug`, which return win/loss records, globally and per competition;
     - `GET /api/opps/:slug/matches?game=&competition=`;
-    - `GET /api/matches/:id/games`: the series game by game, KC's and the opponent's champions ordered top → support, and `kc_won` per game: a one-game series takes the match result; otherwise the deduced winners are kept only if they match the series score (count of KC wins, last game to the series winner), else every game is `null`. A finished match with all its games completed is sent with `Cache-Control: max-age=3600` (then ETag revalidation);
+    - `GET /api/matches/:id/games`: the series game by game, KC's and the opponent's champions ordered top → support, and `kc_won` per game, computed by `services/game-results.ts`: among the win/loss assignments that fit the series score (KC wins exactly `score_kc` games, the last game goes to the series winner), it keeps the one that best agrees with the deduced winners, weighted by how clear-cut each game's end stats are; a game is `null` only if tied assignments disagree on it. A finished match with all its games completed is sent with `Cache-Control: max-age=3600` (then ETag revalidation);
     - `GET /api/matches/:id/vod`: a YouTube search on the KC replay channels, limited to videos published around the match date, then cached in `vods`.
 - **Frontend:**
   - It only talks to the API, through the relative base `/api` (`API_URL` token in `app/api.ts`); types come from `@karmine/shared`. In production the host must forward `/api` to the backend, or override `API_URL`.
