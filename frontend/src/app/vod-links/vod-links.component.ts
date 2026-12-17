@@ -13,65 +13,72 @@ import { Component, input } from '@angular/core';
         [href]="kc()"
         target="_blank"
         rel="noopener noreferrer"
+        title="Replay Karmine Corp"
         [attr.aria-label]="'Replay Karmine Corp du match ' + label()"
-        ><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-          <path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg
-        >Replay KC</a
+        ><svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4 2.5v11l9-5.5z" /></svg
+        >KC</a
       >
     }
     @if (official()) {
       <a
         class="vod"
-        [class.main]="!kc()"
         [href]="official()"
         target="_blank"
         rel="noopener noreferrer"
+        title="VOD officielle LoL Esports"
         [attr.aria-label]="'VOD officielle LoL Esports du match ' + label()"
-      >
-        @if (!kc()) {
-          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-            <path d="M4 2.5v11l9-5.5z" fill="currentColor" />
-          </svg>
-        }
-        Officielle</a
+        ><svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4 2.5v11l9-5.5z" /></svg
+        >LoL</a
       >
     }
     @if (!kc() && !official()) {
-      <span class="vod off">Pas de VOD</span>
+      <span class="off" title="Pas de VOD" aria-label="Pas de VOD">—</span>
     }
   `,
   styles: `
     :host {
       display: inline-flex;
+      align-items: center;
       gap: 4px;
     }
     .vod {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      min-height: 36px;
-      padding: 0 10px;
+      gap: 4px;
+      height: 24px;
+      padding: 0 7px 0 6px;
       box-sizing: border-box;
-      border-radius: 6px;
+      border: 1px solid var(--panel-ln);
+      border-radius: 5px;
       color: inherit;
-      font-size: 0.8125rem;
-      font-weight: 500;
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
       text-decoration: none;
       white-space: nowrap;
     }
-    a.vod:hover {
+    .vod svg {
+      width: 8px;
+      height: 8px;
+      fill: currentColor;
+    }
+    .vod:hover {
       background: var(--tint);
     }
-    a.main {
+    .main {
+      border-color: var(--panel-fg);
       background: var(--panel-fg);
       color: var(--panel);
-      font-weight: 600;
     }
-    a.main:hover {
+    .main:hover {
       background: var(--panel-fg);
       opacity: 0.85;
     }
     .off {
+      padding-inline: 6px;
       color: var(--panel-muted);
       font-size: 0.75rem;
     }

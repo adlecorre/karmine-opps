@@ -449,7 +449,7 @@ app-series {
   }
   .match app-vod-links {
     grid-area: vod;
-    margin-left: -10px;
+    margin-top: 2px;
   }
   .upcoming {
     grid-area: vod;
