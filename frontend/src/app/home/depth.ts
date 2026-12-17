@@ -104,3 +104,13 @@ export function hash01(text: string): number {
 export function formatDepth(m: number): string {
   return `${Math.round(m).toLocaleString('fr-FR')} m`;
 }
+
+export type Decor = 'surface' | 'kelp' | 'wreck' | 'abyss';
+
+/** Décor du niveau i sur n : surface en haut, abysses en bas, entre les deux
+ * les forêts de kelp puis les épaves, selon la profondeur relative. */
+export function decorOf(i: number, count: number): Decor {
+  if (i === 0) return 'surface';
+  if (i === count - 1) return 'abyss';
+  return (i - 1) / Math.max(1, count - 3) < 0.5 ? 'kelp' : 'wreck';
+}

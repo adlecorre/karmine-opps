@@ -66,7 +66,7 @@
     </svg>
   </section>
 
-  @for (level of levels(); track level.rank; let last = $last) {
+  @for (level of levels(); track level.rank; let first = $first, last = $last) {
     <section
       #zone
       class="level"
@@ -76,7 +76,8 @@
       [style.--bottom]="level.bottom"
       [attr.aria-labelledby]="'level-' + level.rank"
     >
-      <div class="fx" aria-hidden="true"></div>
+      <app-water-decor [kind]="level.decor" [open]="last && inAbyss()" />
+      <app-water-fx [tone]="level.tone" [surface]="first" />
       <div class="container level-inner">
         <header class="level-head">
           <span class="depth mono">−{{ level.depthLabel }}</span>
@@ -94,35 +95,29 @@
                 [style.--dy]="opp.float.dy"
                 [style.--rot]="opp.float.rot"
                 [style.--delay]="opp.float.delay"
+                [style.--z]="opp.float.z"
+                [style.--size]="opp.size"
+                [style.--layer]="opp.float.layer"
               >
                 <a
                   class="obj"
                   [routerLink]="['/opps', opp.slug]"
                   [attr.aria-label]="opp.name + '. ' + wrLabel(opp)"
+                  (mouseenter)="aim($event)"
+                  (focus)="aim($event)"
                 >
-                  <span class="porthole">
-                    <!-- Anneau du bilan : victoires de KC en bleu, défaites en rouge -->
-                    <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
-                      <circle
-                        class="ring-track"
-                        [class.played]="opp.record.played > 0"
-                        cx="50"
-                        cy="50"
-                        r="47"
-                        pathLength="100"
-                      />
-                      @if (opp.record.winrate) {
-                        <circle
-                          class="ring-win"
-                          cx="50"
-                          cy="50"
-                          r="47"
-                          pathLength="100"
-                          [attr.stroke-dasharray]="opp.record.winrate + ' 100'"
-                        />
-                      }
-                    </svg>
+                  <span class="mark">
                     <img [src]="'assets/img/' + opp.logo" alt="" />
+                    <!-- Ligne de rappel vers le côté, qui souligne les stats (survol) -->
+                    <span class="stat mono" aria-hidden="true">
+                      <span class="stat-text">
+                        <span class="wr">{{ opp.wr }}</span>
+                        <span
+                          >{{ opp.record.wins }} V ·
+                          {{ opp.record.losses }} D</span
+                        >
+                      </span>
+                    </span>
                   </span>
                   <span class="obj-name">{{ opp.name }}</span>
                   <span class="reveal mono" aria-hidden="true">

@@ -128,9 +128,11 @@
 .level {
   position: relative;
   isolation: isolate;
-  overflow: clip;
+  /* Rognage horizontal seulement : décor et fumée débordent vers le haut,
+     sur le niveau précédent */
+  overflow-x: clip;
   min-height: 88svh;
-  padding-block: 5rem 8rem;
+  padding-block: 9rem 8rem;
   box-sizing: border-box;
   background: linear-gradient(var(--top), var(--bottom));
   color: var(--lv-fg);
@@ -141,6 +143,7 @@
   --lv-line: rgb(12 12 16 / 45%);
   --amp: 7px;
   --bob: 3.4s;
+  --blur-max: 1.5px;
 }
 
 .level[data-tone='deep'] {
@@ -149,6 +152,7 @@
   --lv-line: rgb(243 237 227 / 40%);
   --amp: 5px;
   --bob: 6.5s;
+  --blur-max: 4px;
 }
 
 /* Abysses : le bleu cède vite la place au rouge. Le bas du niveau passe sous
@@ -158,7 +162,7 @@
   padding-bottom: 14rem;
   background: linear-gradient(
     var(--top),
-    #1e0307 18%,
+    #1e0307 32%,
     #33060a 50%,
     #1a0305 82%,
     #080203
@@ -168,6 +172,7 @@
   --lv-line: rgb(255 59 48 / 55%);
   --amp: 2px;
   --bob: 12s;
+  --blur-max: 0px;
 }
 
 .level-inner {
@@ -244,6 +249,8 @@
 
 /* Décalage vertical stable par Opp (--dy, 0..1) : rangés, mais pas alignés */
 .drift li {
+  position: relative;
+  z-index: var(--layer);
   width: 190px;
   margin-top: calc(var(--dy) * 5rem);
 }
@@ -252,25 +259,50 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
+  gap: 1rem;
   padding: 0.5rem;
   border-radius: 20px;
   color: inherit;
   text-align: center;
   text-decoration: none;
   outline: none;
+  isolation: isolate;
   animation: bob var(--bob) ease-in-out var(--delay) infinite alternate;
-  --win: var(--kc-blue);
+  /* Profondeur de champ : loin (--z proche de 1) = plus petit, pâle et flou ;
+     l'écart de flou grandit à mesure que l'eau se trouble (--blur-max) */
+  scale: calc(1 - var(--z) * 0.2);
+  opacity: calc(1 - var(--z) * 0.4);
+  filter: blur(calc(var(--z) * var(--blur-max)));
+  transition:
+    scale 0.45s,
+    opacity 0.45s,
+    filter 0.45s;
   --glow: rgb(255 255 255 / 70%);
 }
 
+/* Mise au point au survol / au focus : l'objet vient au net et passe devant,
+   les autres reculent dans l'eau trouble */
+.obj:hover,
+.obj:focus-visible {
+  scale: 1;
+  opacity: 1;
+  filter: none;
+}
+
+.drift li:has(.obj:hover, .obj:focus-visible) {
+  z-index: 20;
+}
+
+.drift:has(.obj:hover, .obj:focus-visible) .obj:not(:hover, :focus-visible) {
+  opacity: 0.3;
+  filter: blur(calc(var(--blur-max) + 2px));
+}
+
 [data-tone='deep'] .obj {
-  --win: #8a8eff;
   --glow: rgb(169 224 239 / 55%);
 }
 
 [data-tone='abyss'] .obj {
-  --win: #8a8eff;
   --glow: rgb(255 59 48 / 75%);
 }
 
@@ -285,67 +317,39 @@
   }
 }
 
-/* Hublot ivoire : tous les logos restent lisibles, même au fond */
-.porthole {
+/* Logo nu, éclairé selon la profondeur : ombre portée à la surface, contre-jour
+   plus bas (liseré clair pour que les logos sombres se détachent du bleu),
+   lueur rouge au fond */
+.mark {
   position: relative;
   display: grid;
   place-items: center;
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  background: #fbf8f1;
-  box-shadow:
-    inset 0 3px 10px rgb(12 12 16 / 22%),
-    0 18px 34px -16px rgb(0 0 0 / 55%);
-  transition:
-    scale 0.3s,
-    box-shadow 0.3s;
+  /* Taille selon le nombre de matchs (--size, 0,75 à 1,25) */
+  width: calc(112px * var(--size));
+  height: calc(112px * var(--size));
+  transition: scale 0.3s;
 }
 
-[data-tone='deep'] .porthole {
-  background: #e9e6df;
-}
-
-[data-tone='abyss'] .porthole {
-  background: #e8dcd8;
-  box-shadow:
-    inset 0 3px 12px rgb(60 0 0 / 45%),
-    0 0 40px -6px rgb(255 40 30 / 55%);
-}
-
-.porthole img {
-  width: 64px;
-  height: 64px;
-  object-fit: contain;
-}
-
-/* Anneau du bilan autour du hublot, départ en haut */
-.ring {
+/* Calée sur le cadre : sans ça, les logos à grande image (Vitality, KOI…)
+   gardent leur taille de fichier et débordent sur leur nom */
+.mark img {
   position: absolute;
-  inset: -9px;
-  width: calc(100% + 18px);
-  height: calc(100% + 18px);
-  rotate: -90deg;
-  overflow: visible;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 14px rgb(6 40 70 / 35%));
+  transition: filter 0.3s;
 }
 
-.ring circle {
-  fill: none;
-  stroke-width: 3.5;
+[data-tone='deep'] .mark img {
+  filter: drop-shadow(0 0 1px rgb(243 237 227 / 90%))
+    drop-shadow(0 0 14px rgb(169 224 239 / 35%));
 }
 
-.ring-track {
-  stroke: currentColor;
-  stroke-opacity: 0.25;
-}
-
-.ring-track.played {
-  stroke: var(--red);
-  stroke-opacity: 1;
-}
-
-.ring-win {
-  stroke: var(--win);
+[data-tone='abyss'] .mark img {
+  filter: drop-shadow(0 0 1px #ffb0a5)
+    drop-shadow(0 0 22px rgb(255 40 30 / 70%));
 }
 
 .obj-name {
@@ -354,17 +358,14 @@
   line-height: 1;
 }
 
-/* Bilan révélé au survol / au focus ; toujours visible sans survol (tactile) */
-.reveal {
-  display: grid;
-  gap: 0.125rem;
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  opacity: 0;
-  translate: 0 -6px;
-  transition:
-    opacity 0.25s,
-    translate 0.25s;
+.obj:hover .mark,
+.obj:focus-visible .mark {
+  scale: 1.08;
+}
+
+.obj:hover .mark img,
+.obj:focus-visible .mark img {
+  filter: drop-shadow(0 0 1px var(--glow)) drop-shadow(0 0 26px var(--glow));
 }
 
 .wr {
@@ -372,166 +373,90 @@
   font-weight: 600;
 }
 
-.obj:hover .reveal,
-.obj:focus-visible .reveal {
-  opacity: 1;
-  translate: 0 0;
+/* Survol : une ligne part du hublot vers le côté (data-side) et souligne les
+   stats, comme les légendes d'un schéma d'iceberg */
+.stat {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 14px);
+  width: 0;
+  height: 1.5px;
+  background: currentColor;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    width 0.35s ease-out,
+    opacity 0.2s;
 }
 
-.obj:hover .porthole,
-.obj:focus-visible .porthole {
-  scale: 1.07;
-  box-shadow:
-    0 0 0 4px var(--glow),
-    0 0 36px 4px var(--glow);
+.stat::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -2.5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.stat-text {
+  position: absolute;
+  right: 0;
+  bottom: 10px;
+  display: grid;
+  justify-items: end;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  opacity: 0;
+  translate: 0 6px;
+  transition:
+    opacity 0.25s,
+    translate 0.25s;
+}
+
+[data-side='left'] .stat {
+  left: auto;
+  right: calc(100% + 14px);
+}
+
+[data-side='left'] .stat::after {
+  right: auto;
+  left: -3px;
+}
+
+[data-side='left'] .stat-text {
+  right: auto;
+  left: 0;
+  justify-items: start;
+}
+
+.obj:hover .stat,
+.obj:focus-visible .stat {
+  width: 8.5rem;
+  opacity: 1;
+}
+
+.obj:hover .stat-text,
+.obj:focus-visible .stat-text {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 0.3s;
+}
+
+/* Sans survol (tactile) : pas de ligne, les stats restent sous le nom */
+.reveal {
+  display: none;
+  font-size: 0.75rem;
 }
 
 @media (hover: none) {
+  .stat {
+    display: none;
+  }
+
   .reveal {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-
-/* ---------- Effets de l'eau, par ton ---------- */
-
-.fx {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.fx::before,
-.fx::after {
-  content: '';
-  position: absolute;
-}
-
-/* Surface (premier niveau) : caustiques, bruit SVG rendu une fois puis
-   seulement déplacé */
-.sky + .level .fx::before {
-  inset: -240px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.012' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -2.4 0 0 0 0.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
-  background-size: 480px 480px;
-  opacity: 0.55;
-  mask-image: linear-gradient(
-    transparent 240px,
-    black calc(240px + 14rem),
-    transparent 70%
-  );
-  animation: caustics 18s ease-in-out infinite alternate;
-}
-
-@keyframes caustics {
-  to {
-    transform: translate(120px, 60px) rotate(2deg);
-  }
-}
-
-/* Rayons de lumière, qui s'éteignent avec la profondeur */
-.level:not([data-tone='abyss']) .fx::after {
-  inset: -10% -20% 0;
-  background: repeating-linear-gradient(
-    100deg,
-    transparent 0 70px,
-    rgb(255 255 255 / 13%) 70px 110px,
-    transparent 110px 230px
-  );
-  mask-image: linear-gradient(black, transparent 80%);
-  transform-origin: 50% 0;
-  animation: rays 11s ease-in-out infinite alternate;
-}
-
-/* Les rayons de la surface apparaissent en fondu, sans bord net */
-.sky + .level .fx::after {
-  mask-image: linear-gradient(transparent 12%, black 40%, transparent 85%);
-}
-
-.sky + .level ~ .level .fx::after {
-  opacity: 0.3;
-}
-
-@keyframes rays {
-  from {
-    transform: rotate(-2deg) skewX(-4deg);
-  }
-  to {
-    transform: rotate(2deg) skewX(4deg);
-  }
-}
-
-/* Neige marine : particules qui tombent lentement */
-.sky + .level ~ .level .fx::before {
-  inset: -220px 0 0;
-  background-image:
-    radial-gradient(
-      1.5px 1.5px at 24px 40px,
-      rgb(220 240 255 / 70%),
-      transparent
-    ),
-    radial-gradient(1px 1px at 120px 90px, rgb(220 240 255 / 60%), transparent),
-    radial-gradient(
-      2px 2px at 170px 170px,
-      rgb(220 240 255 / 45%),
-      transparent
-    ),
-    radial-gradient(1px 1px at 70px 190px, rgb(220 240 255 / 55%), transparent);
-  background-size: 220px 220px;
-  opacity: 0.6;
-  mask-image: linear-gradient(black 70%, transparent);
-  animation: snow 28s linear infinite;
-}
-
-[data-tone='abyss'] .fx::before {
-  background-image:
-    radial-gradient(
-      1.5px 1.5px at 24px 40px,
-      rgb(255 140 120 / 60%),
-      transparent
-    ),
-    radial-gradient(1px 1px at 120px 90px, rgb(255 200 190 / 45%), transparent),
-    radial-gradient(2px 2px at 170px 170px, rgb(255 80 60 / 40%), transparent),
-    radial-gradient(1px 1px at 70px 190px, rgb(255 200 190 / 45%), transparent);
-  animation-duration: 46s;
-}
-
-@keyframes snow {
-  to {
-    transform: translateY(220px);
-  }
-}
-
-/* Abysses : grosse lueur rouge qui bat comme un cœur, bords dans le noir */
-[data-tone='abyss'] .fx::after {
-  inset: 0;
-  background:
-    radial-gradient(
-      ellipse 95% 60% at 50% 58%,
-      rgb(255 30 20 / 58%),
-      transparent 72%
-    ),
-    radial-gradient(ellipse at 50% 50%, transparent 50%, rgb(0 0 0 / 70%));
-  mask-image: linear-gradient(transparent, black 30%);
-  animation: heartbeat 2.4s ease-in-out infinite;
-}
-
-@keyframes heartbeat {
-  0%,
-  100% {
-    opacity: 0.5;
-  }
-  10% {
-    opacity: 1;
-  }
-  20% {
-    opacity: 0.65;
-  }
-  30% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 0.5;
+    display: grid;
   }
 }
 
@@ -710,14 +635,9 @@
     margin-top: calc(var(--dy) * 2.5rem);
   }
 
-  .porthole {
-    width: 92px;
-    height: 92px;
-  }
-
-  .porthole img {
-    width: 52px;
-    height: 52px;
+  .mark {
+    width: calc(92px * var(--size));
+    height: calc(92px * var(--size));
   }
 }
 
@@ -726,8 +646,6 @@
 @media (prefers-reduced-motion: reduce) {
   .waves,
   .obj,
-  .fx::before,
-  .fx::after,
   .water.quake,
   .level.rumble,
   [data-tone='abyss'] .level-name {

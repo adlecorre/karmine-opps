@@ -16,7 +16,9 @@ import { API_URL } from '../api';
 import { formatWinrate } from '../format';
 import { ThemeService } from '../theme.service';
 import { DepthHudComponent } from './depth-hud.component';
-import { formatDepth, hash01, levelStyles } from './depth';
+import { WaterFxComponent } from './water-fx.component';
+import { WaterDecorComponent } from './water-decor.component';
+import { decorOf, formatDepth, hash01, levelStyles } from './depth';
 
 /** Durée de la secousse à l'entrée des abysses (ms), réplique comprise */
 const QUAKE_MS = 3400;
@@ -29,7 +31,12 @@ const QUAKE_MS = 3400;
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, DepthHudComponent],
+  imports: [
+    RouterLink,
+    DepthHudComponent,
+    WaterDecorComponent,
+    WaterFxComponent,
+  ],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',
 })
@@ -46,16 +53,22 @@ export class HomeComponent {
   protected readonly levels = computed(() => {
     const { levels, opps } = this.overview.value();
     const styles = levelStyles(levels.length, this.theme());
+    const most = Math.max(1, ...opps.map((o) => o.record.played));
+    const abyss = levels.length - 1;
     return levels.map((level, i) => ({
       ...level,
       ...styles[i],
       depthLabel: formatDepth(styles[i].from),
+      decor: decorOf(i, levels.length),
       opps: opps
         .filter((o) => o.depth === level.rank)
         .sort((a, b) => b.record.played - a.record.played)
         .map((opp) => ({
           ...opp,
-          float: floatOf(opp.slug),
+          // L'ennemi des abysses est toujours net, face à nous
+          float: floatOf(opp.slug, i === abyss && i > 0),
+          // Taille selon le nombre de matchs : les rivaux croisés le plus en imposent
+          size: (0.75 + 0.5 * Math.sqrt(opp.record.played / most)).toFixed(3),
           wr: formatWinrate(opp.record.winrate),
         })),
     }));
@@ -128,18 +141,33 @@ export class HomeComponent {
     destroyRef.onDestroy(() => clearTimeout(timer));
   }
 
+  /** Côté où tracer la ligne des stats : vers le centre de l'écran */
+  protected aim(event: Event): void {
+    const el = event.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    el.dataset['side'] =
+      r.left + r.width / 2 > innerWidth / 2 ? 'left' : 'right';
+  }
+
   protected wrLabel(opp: OppSummary): string {
     return `KC gagne ${formatWinrate(opp.record.winrate)} des matchs contre ${opp.name}`;
   }
 }
 
-/** Décalage, inclinaison et rythme de flottaison propres à chaque Opp. */
-function floatOf(slug: string) {
+/**
+ * Décalage, inclinaison, rythme de flottaison et distance (z : 0 = proche et
+ * net, 1 = loin et flou) propres à chaque Opp, stables d'une visite à l'autre.
+ */
+function floatOf(slug: string, near = false) {
   const a = hash01(slug);
   const b = hash01(`${slug}~`);
+  const z = near ? 0 : hash01(`${slug}#z`);
   return {
     dy: a.toFixed(3),
     rot: (b * 2 - 1).toFixed(3),
     delay: `${(-a * 6).toFixed(2)}s`,
+    z: z.toFixed(3),
+    // Les plus proches passent devant
+    layer: 10 - Math.round(z * 10),
   };
 }

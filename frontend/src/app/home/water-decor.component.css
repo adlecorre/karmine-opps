@@ -1,0 +1,170 @@
+/*
+ * Décor d'un niveau, derrière les effets de l'eau et les rivaux. Calé en bas
+ * du niveau ; un léger décalage au défilement (parallaxe) le place plus loin
+ * que les rivaux.
+ */
+
+/* Le bas s'arrête 70 px au-dessus du niveau suivant : la parallaxe l'y
+   ramène, et le fondu du bas reste visible */
+:host {
+  position: absolute;
+  inset: 0 0 70px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.eyes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* La planche déborde de 14rem sur le niveau du dessus (le haut du kelp, les
+   méduses passent la limite), en fondu en haut comme en bas */
+img {
+  position: absolute;
+  inset: -14rem 0 0;
+  width: 100%;
+  height: calc(100% + 14rem);
+  object-fit: cover;
+  object-position: 50% 100%;
+  mask-image: linear-gradient(transparent, black 10rem, black 70%, transparent);
+}
+
+:host([data-kind='wreck']) img {
+  opacity: 0.6;
+  filter: blur(1.4px);
+}
+
+@supports (animation-timeline: view()) {
+  :host {
+    animation: parallax linear both;
+    animation-timeline: view();
+  }
+}
+
+@keyframes parallax {
+  from {
+    translate: 0 -70px;
+  }
+  to {
+    translate: 0 70px;
+  }
+}
+
+/* Abysses : des paires d'yeux dans le fond, invisibles tant qu'on n'est pas
+   arrivé ; ensuite chacune s'ouvre, regarde quelques secondes puis se
+   referme, à son propre rythme (--cycle, --delay tirés au hasard) */
+.pair {
+  fill: #ff3a1c;
+  opacity: 0;
+  filter: drop-shadow(0 0 4px #ff2a1a)
+    drop-shadow(0 0 16px rgb(255 30 20 / 80%));
+}
+
+.pair.far {
+  filter: blur(0.8px) drop-shadow(0 0 6px rgb(255 30 20 / 60%));
+}
+
+/* Le nom de l'animation est écrit en dur : Angular renomme les @keyframes
+   du composant, un nom passé par variable ne les trouverait pas */
+:host(.open) .stare {
+  animation: stare var(--cycle) var(--delay) infinite both;
+}
+
+:host(.open) .glance {
+  animation: glance var(--cycle) var(--delay) infinite both;
+}
+
+/* Regard : s'ouvre, cligne une fois, se referme vers la moitié du cycle */
+@keyframes stare {
+  0%,
+  64%,
+  100% {
+    opacity: 0;
+    scale: 1 0.05;
+  }
+  5%,
+  34%,
+  40%,
+  58% {
+    opacity: 1;
+    scale: 1;
+  }
+  37% {
+    opacity: 1;
+    scale: 1 0.05;
+  }
+}
+
+/* Coup d'œil : ouvert un court instant */
+@keyframes glance {
+  0%,
+  36%,
+  100% {
+    opacity: 0;
+    scale: 1 0.05;
+  }
+  6%,
+  30% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Brouillard rouge qui dérive devant les yeux : bruit SVG rendu une fois,
+   puis seulement déplacé */
+:host([data-kind='abyss'])::after {
+  content: '';
+  position: absolute;
+  /* Commence bien au-dessus des abysses : la fumée envahit déjà le bas des
+     eaux troubles */
+  inset: -28rem -300px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 0 0 0 0 0 0 2.6 0 0 0 -1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  background-size: 600px 600px;
+  mask-image: linear-gradient(
+    transparent,
+    rgb(0 0 0 / 50%) 35%,
+    black 55%,
+    black 80%,
+    transparent
+  );
+  animation: fog 40s linear infinite;
+}
+
+@keyframes fog {
+  to {
+    transform: translate(300px, -60px);
+  }
+}
+
+@media (max-width: 760px) {
+  /* Le décor devient une bande en bas du niveau, sous les rivaux */
+  :host {
+    inset: auto 0 70px;
+    height: 75vw;
+  }
+}
+
+/* Le plancher abyssal ferme la page : collé en bas, sans fondu, sous le pied
+   de page */
+:host([data-kind='abyss']) {
+  bottom: 0;
+}
+
+:host([data-kind='abyss']) img {
+  mask-image: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host::after,
+  :host(.open) .pair {
+    animation: none !important;
+  }
+
+  :host(.open) .pair {
+    opacity: 1;
+  }
+}

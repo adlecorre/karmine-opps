@@ -1,0 +1,158 @@
+/*
+ * Effets de l'eau d'un niveau, selon son ton : caustiques et rayons à la
+ * surface, neige marine plus bas, lueur rouge qui bat dans les abysses.
+ * Uniquement des calques déplacés (transform) ou fondus (opacity).
+ */
+
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Sous la surface, tous les effets du niveau naissent en fondu sur une
+   grande hauteur : pas de bord net au passage d'un niveau à l'autre */
+:host(:not(.surface)) {
+  mask-image: linear-gradient(transparent, black 22rem);
+}
+
+:host::before,
+:host::after {
+  content: '';
+  position: absolute;
+}
+
+/* Surface (premier niveau) : caustiques, bruit SVG rendu une fois puis
+   seulement déplacé */
+:host(.surface)::before {
+  inset: -240px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.012' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -2.4 0 0 0 0.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
+  background-size: 480px 480px;
+  opacity: 0.55;
+  mask-image: linear-gradient(
+    transparent 240px,
+    black calc(240px + 14rem),
+    transparent 70%
+  );
+  animation: caustics 18s ease-in-out infinite alternate;
+}
+
+@keyframes caustics {
+  to {
+    transform: translate(120px, 60px) rotate(2deg);
+  }
+}
+
+/* Rayons de lumière, qui s'éteignent avec la profondeur */
+:host(:not([data-tone='abyss']))::after {
+  inset: -10% -20% 0;
+  background: repeating-linear-gradient(
+    100deg,
+    transparent 0 70px,
+    rgb(255 255 255 / 13%) 70px 110px,
+    transparent 110px 230px
+  );
+  mask-image: linear-gradient(black, transparent 80%);
+  transform-origin: 50% 0;
+  animation: rays 11s ease-in-out infinite alternate;
+}
+
+/* Les rayons de la surface apparaissent en fondu, sans bord net */
+:host(.surface)::after {
+  mask-image: linear-gradient(transparent 12%, black 40%, transparent 85%);
+}
+
+:host(:not(.surface))::after {
+  opacity: 0.3;
+}
+
+@keyframes rays {
+  from {
+    transform: rotate(-2deg) skewX(-4deg);
+  }
+  to {
+    transform: rotate(2deg) skewX(4deg);
+  }
+}
+
+/* Neige marine : particules qui tombent lentement */
+:host(:not(.surface))::before {
+  inset: -220px 0 0;
+  background-image:
+    radial-gradient(
+      1.5px 1.5px at 24px 40px,
+      rgb(220 240 255 / 70%),
+      transparent
+    ),
+    radial-gradient(1px 1px at 120px 90px, rgb(220 240 255 / 60%), transparent),
+    radial-gradient(
+      2px 2px at 170px 170px,
+      rgb(220 240 255 / 45%),
+      transparent
+    ),
+    radial-gradient(1px 1px at 70px 190px, rgb(220 240 255 / 55%), transparent);
+  background-size: 220px 220px;
+  opacity: 0.6;
+  mask-image: linear-gradient(black 70%, transparent);
+  animation: snow 28s linear infinite;
+}
+
+:host([data-tone='abyss'])::before {
+  background-image:
+    radial-gradient(
+      1.5px 1.5px at 24px 40px,
+      rgb(255 140 120 / 60%),
+      transparent
+    ),
+    radial-gradient(1px 1px at 120px 90px, rgb(255 200 190 / 45%), transparent),
+    radial-gradient(2px 2px at 170px 170px, rgb(255 80 60 / 40%), transparent),
+    radial-gradient(1px 1px at 70px 190px, rgb(255 200 190 / 45%), transparent);
+  animation-duration: 46s;
+}
+
+@keyframes snow {
+  to {
+    transform: translateY(220px);
+  }
+}
+
+/* Abysses : grosse lueur rouge qui bat comme un cœur, bords dans le noir */
+:host([data-tone='abyss'])::after {
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 95% 60% at 50% 58%,
+      rgb(255 30 20 / 58%),
+      transparent 72%
+    ),
+    radial-gradient(ellipse at 50% 50%, transparent 50%, rgb(0 0 0 / 70%));
+  mask-image: linear-gradient(transparent, black 30%);
+  animation: heartbeat 2.4s ease-in-out infinite;
+}
+
+@keyframes heartbeat {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  10% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  30% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host::before,
+  :host::after {
+    animation: none;
+  }
+}
