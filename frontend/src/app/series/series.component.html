@@ -10,8 +10,16 @@
     </button>
   </p>
 } @else {
+  @if (patches()) {
+    <p class="patch mono">Patch {{ patches() }}</p>
+  }
   @for (game of games.value(); track game.id) {
-    <section class="game" [attr.aria-label]="'Game ' + (game.number ?? '')">
+    <section
+      class="game"
+      [class.won]="game.kc_won === true"
+      [class.lost]="game.kc_won === false"
+      [attr.aria-label]="'Game ' + (game.number ?? '')"
+    >
       <span class="game-number mono">G{{ game.number ?? '?' }}</span>
       @if (game.kc_won === true) {
         <span class="pill win" aria-label="Game gagnée">V</span>
@@ -65,9 +73,6 @@
         </div>
       } @else {
         <p class="none">Compositions indisponibles pour cette game.</p>
-      }
-      @if (game.patch) {
-        <span class="patch mono" title="Patch">{{ game.patch }}</span>
       }
     </section>
   } @empty {

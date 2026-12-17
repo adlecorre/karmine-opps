@@ -309,3 +309,7 @@
 .more {
   margin-top: 1rem;
 }
+
+.matches-panel {
+  border: 1.5px solid var(--kc-blue);
+}

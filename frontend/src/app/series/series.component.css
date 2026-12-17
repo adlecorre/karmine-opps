@@ -18,6 +18,16 @@
   border-radius: 6px;
 }
 
+/* Résultat de la game : fond teinté en plus de la pastille V/D */
+.game.won {
+  border-color: var(--orange);
+  background: rgb(255 90 31 / 12%);
+}
+
+.game.lost {
+  background: rgb(12 12 16 / 5%);
+}
+
 .game-number {
   width: 1.5rem;
   font-size: 0.8125rem;
@@ -80,7 +90,7 @@
 }
 
 .patch {
-  margin-left: auto;
+  margin: 0;
   font-size: 0.75rem;
   opacity: 0.7;
 }

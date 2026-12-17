@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type { Side } from '@karmine/shared';
 import { ChampionIconComponent } from './champion-icon.component';
@@ -22,6 +22,15 @@ export class SeriesComponent {
     params: () => this.matchId(),
     stream: ({ params }) => this.gamesService.games(params),
   });
+
+  /** Patch de la série (en général un seul ; plusieurs si ça a changé) */
+  protected readonly patches = computed(() =>
+    [
+      ...new Set(
+        (this.games.value() ?? []).map((g) => g.patch).filter(Boolean),
+      ),
+    ].join(', '),
+  );
 
   protected otherSide(side: Side | null): Side | null {
     return side && (side === 'blue' ? 'red' : 'blue');
