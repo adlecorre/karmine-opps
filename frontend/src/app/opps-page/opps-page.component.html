@@ -20,7 +20,7 @@
       <img [src]="'assets/img/' + d.logo" [alt]="'Logo ' + d.name" />
     </div>
     <div class="identity">
-      <p class="eyebrow">KC / KCB contre {{ d.codes.join(' · ') }}</p>
+      <p class="eyebrow">{{ kcTeams() }} contre {{ d.codes.join(' · ') }}</p>
       <h1 class="display title">{{ d.name }}</h1>
       <ul class="tags" aria-label="Disciplines">
         @for (x of d.disciplines; track x) {
@@ -28,26 +28,47 @@
         }
       </ul>
     </div>
-    <section class="record" aria-label="Bilan">
-      <p class="display winrate">{{ fmt(d.record.winrate) }}</p>
-      <p class="record-sub">
-        <b>{{ d.record.wins }}</b> victoire{{ d.record.wins > 1 ? 's' : '' }} ·
-        <b>{{ d.record.losses }}</b> défaite{{ d.record.losses > 1 ? 's' : '' }}
-      </p>
-      <div
-        class="ratio"
-        [class.played]="d.record.played > 0"
-        aria-hidden="true"
-      >
-        <span [style.width.%]="d.record.winrate ?? 0"></span>
-      </div>
-    </section>
+    @if (record(); as r) {
+      <section class="record" aria-label="Bilan">
+        <p class="display winrate">{{ fmt(r.winrate) }}</p>
+        <p class="record-sub">
+          <b>{{ r.wins }}</b> victoire{{ r.wins > 1 ? 's' : '' }} ·
+          <b>{{ r.losses }}</b> défaite{{ r.losses > 1 ? 's' : '' }}
+        </p>
+        <div class="ratio" [class.played]="r.played > 0" aria-hidden="true">
+          <span [style.width.%]="r.winrate ?? 0"></span>
+        </div>
+      </section>
+    }
   </header>
+
+  @if (games().length > 1) {
+    <div class="chips games" role="group" aria-label="Filtrer par jeu">
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="game() === null"
+        (click)="game.set(null)"
+      >
+        Tous les jeux
+      </button>
+      @for (g of games(); track g.id) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="game() === g.id"
+          (click)="game.set(g.id)"
+        >
+          {{ g.label }}
+        </button>
+      }
+    </div>
+  }
 
   <section class="panel stats">
     <div>
       <h2 class="panel-title" id="by-comp">Par compétition</h2>
-      @for (c of d.byCompetition; track c.competition) {
+      @for (c of byCompetition(); track c.competition) {
         <div class="comp-row">
           <b class="comp-name">{{ c.competition }}</b>
           <div class="ratio played" aria-hidden="true">
@@ -106,7 +127,7 @@
             [attr.aria-pressed]="competition() === null"
             (click)="competition.set(null)"
           >
-            Toutes <span class="count">{{ matches.value().length }}</span>
+            Toutes <span class="count">{{ filteredCount() }}</span>
           </button>
           @for (c of competitions(); track c.name) {
             <button
@@ -157,6 +178,7 @@
               <app-vod-links
                 [kc]="m.vod_kc"
                 [official]="m.vod_official"
+                [sport]="m.game"
                 [label]="
                   (m.kc_team ?? 'KC') +
                   ' vs ' +
@@ -192,6 +214,7 @@
               [id]="'series-' + m.id"
               [matchId]="m.id"
               [kcTeam]="m.kc_team"
+              [sport]="m.game"
               [opp]="m.opps"
             />
           }

@@ -8,8 +8,13 @@
 - [ ] **Affichage LoL des games** : côté bleu à gauche, côté rouge à droite
       (comme sur la map et les retransmissions), au lieu de KC toujours à
       gauche.
-- [ ] **Multi-jeux (étape 5b)** : Valorant et Rocket League. Choisir d'abord la
-      source de données (Liquipedia, PandaScore, vlr.gg…).
+- [ ] **Valorant phase 2** (branche `valorant`) : maps, rounds, agents et
+      matchs 2022-2023 (dont KC en VRL France 2022), absents de l'API Riot.
+      Source envisagée : LiquipediaDB (clé demandée). Icônes d'agents et de
+      maps : valorant-api.com téléchargé au build, comme les champions.
+- [ ] **Accueil multi-jeux** : les cartes des rivaux cumulent LoL et Valorant ;
+      voir s'il faut un bilan par jeu.
+- [ ] **Rocket League** : choisir la source de données.
 
 ## Données
 

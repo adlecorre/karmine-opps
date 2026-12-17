@@ -10,13 +10,32 @@ import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
-import type { Match, OppDetail } from '@karmine/shared';
+import type { Match, OppDetail, WinLoss } from '@karmine/shared';
 import { API_URL } from '../api';
 import { formatWinrate } from '../format';
 import { SeriesComponent } from '../series/series.component';
 import { VodLinksComponent } from '../vod-links/vod-links.component';
 
 const PAGE_SIZE = 20;
+
+const GAME_LABELS: Record<string, string> = {
+  lol: 'League of Legends',
+  val: 'Valorant',
+};
+const GAME_ORDER = ['lol', 'val'];
+
+function winLoss(rows: readonly WinLoss[]): WinLoss {
+  const played = rows.reduce((n, r) => n + r.played, 0);
+  const wins = rows.reduce((n, r) => n + r.wins, 0);
+  const losses = rows.reduce((n, r) => n + r.losses, 0);
+  const decided = wins + losses;
+  return {
+    played,
+    wins,
+    losses,
+    winrate: decided > 0 ? Math.round((wins / decided) * 1000) / 10 : null,
+  };
+}
 
 @Component({
   selector: 'app-opps-page',
@@ -45,14 +64,59 @@ export class OppsPageComponent {
       (this.detail.error() as { status?: number } | undefined)?.status === 404,
   );
 
-  /** Filtre par compétition, remis à zéro quand on change de rival */
-  protected readonly competition = linkedSignal<string, string | null>({
+  /** Filtre par jeu (toute la page), remis à zéro quand on change de rival */
+  protected readonly game = linkedSignal<string, string | null>({
     source: this.slug,
     computation: () => null,
   });
+  /** Filtre par compétition (liste des matchs), remis à zéro avec le jeu */
+  protected readonly competition = linkedSignal<
+    readonly [string, string | null],
+    string | null
+  >({
+    source: () => [this.slug(), this.game()] as const,
+    computation: () => null,
+  });
   protected readonly limit = linkedSignal({
-    source: () => [this.slug(), this.competition()],
+    source: () => [this.slug(), this.game(), this.competition()],
     computation: () => PAGE_SIZE,
+  });
+
+  /** Jeux où KC a affronté ce rival ; le filtre n'apparaît que s'il y en a 2+ */
+  protected readonly games = computed(() => {
+    const present = new Set(
+      this.detail.value()?.byCompetition.map((c) => c.game) ?? [],
+    );
+    return GAME_ORDER.filter((g) => present.has(g)).map((id) => ({
+      id,
+      label: GAME_LABELS[id] ?? id,
+    }));
+  });
+
+  /** Bilan par compétition et bilan global, restreints au jeu choisi */
+  protected readonly byCompetition = computed(() => {
+    const game = this.game();
+    return (this.detail.value()?.byCompetition ?? []).filter(
+      (c) => game === null || c.game === game,
+    );
+  });
+  protected readonly record = computed(() =>
+    this.game() === null
+      ? this.detail.value()?.record
+      : winLoss(this.byCompetition()),
+  );
+
+  private readonly gameMatches = computed(() => {
+    const game = this.game();
+    return this.matches.value().filter((m) => game === null || m.game === game);
+  });
+
+  protected readonly filteredCount = computed(() => this.gameMatches().length);
+
+  /** Équipes de KC rencontrées par ce rival, ex. 'KC / KCB' */
+  protected readonly kcTeams = computed(() => {
+    const teams = new Set(this.gameMatches().map((m) => m.kc_team ?? 'KC'));
+    return teams.size ? [...teams].sort().join(' / ') : 'KC';
   });
 
   /** Séries dépliées (remis à zéro quand on change d'Opp) */
@@ -64,7 +128,7 @@ export class OppsPageComponent {
   /** Compétitions du filtre, avec le nombre de matchs (à venir compris) */
   protected readonly competitions = computed(() => {
     const counts = new Map<string, number>();
-    for (const m of this.matches.value()) {
+    for (const m of this.gameMatches()) {
       counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
     }
     return [...counts]
@@ -74,9 +138,9 @@ export class OppsPageComponent {
 
   protected readonly filtered = computed(() => {
     const comp = this.competition();
-    return this.matches
-      .value()
-      .filter((m) => comp === null || m.competition === comp);
+    return this.gameMatches().filter(
+      (m) => comp === null || m.competition === comp,
+    );
   });
   protected readonly visible = computed(() =>
     this.filtered().slice(0, this.limit()),
@@ -85,7 +149,7 @@ export class OppsPageComponent {
   /** Une ligne par année, une case par match joué (ordre chronologique) */
   protected readonly years = computed(() => {
     const byYear = new Map<number, Match[]>();
-    for (const m of this.matches.value()) {
+    for (const m of this.gameMatches()) {
       if (!m.date || !m.result) continue;
       const year = new Date(m.date).getFullYear();
       byYear.set(year, [...(byYear.get(year) ?? []), m]);

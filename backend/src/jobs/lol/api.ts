@@ -1,8 +1,9 @@
-// Client minimal de l'API LoL Esports (non officielle : celle qu'utilise
-// lolesports.com). Chaque réponse est vérifiée ; les erreurs passagères
+// Client minimal des API LoL Esports et Valorant Esports (non officielles :
+// celles qu'utilisent lolesports.com et valorantesports.com, même clé). Chaque réponse est vérifiée ; les erreurs passagères
 // (réseau, 429, 5xx) sont réessayées avec un délai croissant.
 
 const API = 'https://esports-api.lolesports.com/persisted/gw';
+const VAL_API = 'https://esports-api.service.valorantesports.com/persisted/val';
 const LIVESTATS = 'https://feed.lolesports.com/livestats/v1/window';
 
 /** Erreur qui doit interrompre tout l'import (clé refusée, etc.) */
@@ -77,7 +78,8 @@ interface TournamentsResponse {
 export interface ScheduleEvent {
   startTime: string;
   state: string;
-  match?: { id: string; strategy?: { count?: number } };
+  type?: string;
+  match?: { id: string; strategy?: { count?: number }; teams?: ApiTeam[] };
 }
 
 interface ScheduleResponse {
@@ -91,7 +93,7 @@ export interface EventDetailsResponse {
     event: {
       match?: {
         strategy?: { count?: number };
-        teams?: { id: string; code?: string }[];
+        teams?: { id: string; code?: string; name?: string }[];
         games?: {
           id: string;
           number: number;
@@ -155,25 +157,21 @@ export interface LivestatsFrame {
 
 // --- Appels ---
 
-export function createLolApi(apiKey: string) {
+/** Appels communs aux deux passerelles */
+function createEsportsClient(
+  base: string,
+  apiKey: string,
+  extra: Record<string, string> = {},
+) {
   const headers = { 'x-api-key': apiKey };
   const get = <T>(path: string, params: Record<string, string>) =>
     fetchJson<T>(
-      `${API}/${path}?${new URLSearchParams({ hl: 'fr-FR', ...params })}`,
+      `${base}/${path}?${new URLSearchParams({ hl: 'fr-FR', ...extra, ...params })}`,
       headers,
     );
 
   return {
-    async tournamentsForLeague(leagueId: string): Promise<ApiTournament[]> {
-      const r = await get<TournamentsResponse>('getTournamentsForLeague', {
-        leagueId,
-      });
-      return r.data.leagues.flatMap((l) => l.tournaments);
-    },
-
-    standings(tournamentId: string) {
-      return get<StandingsResponse>('getStandings', { tournamentId });
-    },
+    get,
 
     eventDetails(matchId: string) {
       return get<EventDetailsResponse>('getEventDetails', { id: matchId });
@@ -202,6 +200,37 @@ export function createLolApi(apiKey: string) {
         pageToken = pages.older;
       }
       return events;
+    },
+  };
+}
+
+/**
+ * API Valorant Esports : ni getTournamentsForLeague, ni getStandings (502),
+ * ni getGames ; le calendrier et le détail des matchs suffisent.
+ */
+export function createValApi(apiKey: string) {
+  const { eventDetails, schedule } = createEsportsClient(VAL_API, apiKey, {
+    sport: 'val',
+  });
+  return { eventDetails, schedule };
+}
+
+export function createLolApi(apiKey: string) {
+  const { get, eventDetails, schedule } = createEsportsClient(API, apiKey);
+
+  return {
+    eventDetails,
+    schedule,
+
+    async tournamentsForLeague(leagueId: string): Promise<ApiTournament[]> {
+      const r = await get<TournamentsResponse>('getTournamentsForLeague', {
+        leagueId,
+      });
+      return r.data.leagues.flatMap((l) => l.tournaments);
+    },
+
+    standings(tournamentId: string) {
+      return get<StandingsResponse>('getStandings', { tournamentId });
     },
 
     /** VODs officielles de plusieurs games (jusqu'à 50 ids par appel) */

@@ -1,5 +1,5 @@
 // Choix des VODs (fonctions pures, sans réseau ni base).
-import type { ApiVod } from './api.ts';
+import type { ApiVod } from '../lol/api.ts';
 
 export interface OfficialVod {
   youtubeId: string;
@@ -38,7 +38,10 @@ export interface ChannelVideo {
 
 export interface MatchForReplay {
   id: string;
+  /** 'lol' ou 'val' */
+  game: string;
   date: Date;
+  /** LoL : 'KC' | 'KCB' ; Valorant : 'KC' | 'KCBS' | 'KCGC' */
   kc_team: string;
   /** Code de la compétition, ex. 'LEC', 'LFL' */
   competition: string;
@@ -93,6 +96,10 @@ const ALIASES: Record<string, string[]> = {
   AGAL: ['anyone s legend', 'anyones legend'],
   GX: ['giant x'],
   GL: ['gamersorigin', 'gamers origin'],
+  // Valorant
+  TWIS: ['twisminds', 'twisted minds'],
+  ATN: ['attax', 'atnattax'],
+  KRUB: ['kru'],
 };
 
 // Mots trop courants pour désigner une équipe à eux seuls
@@ -144,8 +151,65 @@ function compactVariants(name: string | null): string[] {
     .filter((w) => w.length >= 5 && !GENERIC.has(w));
 }
 
+function namesOpponent(t: string, m: MatchForReplay): boolean {
+  const variants = [
+    ...oppVariants(m.opps, m.opps_name),
+    ...(ALIASES[m.opps] ?? []).map((a) => ` ${a} `),
+  ];
+  if (variants.some((v) => t.includes(v))) return true;
+  const compact = t.replaceAll(' ', '');
+  return compactVariants(m.opps_name).some((w) => compact.includes(w));
+}
+
+// Valorant : le titre doit dire Valorant et pas un autre jeu
+const VAL_MARKERS = [
+  'valorant',
+  'vct',
+  'vctemea',
+  'vcl',
+  'game changers',
+  'gc',
+  'challengers',
+  'champions',
+];
+const NOT_VAL = [
+  'rlcs',
+  'rocket',
+  'tft',
+  'teamfight',
+  'trackmania',
+  'fortnite',
+  'nexus league',
+  'lec',
+  'lfl',
+  'emea masters',
+  'emeamasters',
+  'eu masters',
+  'league of legends',
+  'multiplex',
+  'showmatch',
+  'highlights',
+  'debrief',
+  'react',
+];
+
+function isValReplayOf(t: string, m: MatchForReplay): boolean {
+  if (NOT_VAL.some((w) => t.includes(` ${w} `))) return false;
+  if (!VAL_MARKERS.some((w) => t.includes(` ${w} `))) return false;
+  if (!t.includes(' karmine ') && !t.includes(' kc ') && !t.includes(' kcbs '))
+    return false;
+  // Équipe : GC et Blue Stars sont toujours nommées ; sans mention, c'est KC
+  // ou KCBS (titres « Karmine Corp » pour les Blue Stars en Challengers)
+  const gc = t.includes(' gc ') || t.includes(' game changers ');
+  const blue = t.includes(' blue stars ') || t.includes(' kcbs ');
+  if (gc !== (m.kc_team === 'KCGC')) return false;
+  if (blue && m.kc_team !== 'KCBS') return false;
+  return namesOpponent(t, m);
+}
+
 function isReplayOf(title: string, m: MatchForReplay): boolean {
   const t = normalize(title);
+  if (m.game === 'val') return isValReplayOf(t, m);
   if (OTHER_GAMES.some((w) => t.includes(` ${w} `))) return false;
   const blue = t.includes(' karmine corp blue ') || t.includes(' kcb ');
   if (!blue && !t.includes(' karmine ') && !t.includes(' kc ')) return false;
@@ -157,13 +221,7 @@ function isReplayOf(title: string, m: MatchForReplay): boolean {
   const academy = /\b(lfl|masters|emeamasters|eumasters)\b/.test(t);
   const lec = t.includes(' lec ');
   if (m.competition === 'LEC' ? academy : lec) return false;
-  const variants = [
-    ...oppVariants(m.opps, m.opps_name),
-    ...(ALIASES[m.opps] ?? []).map((a) => ` ${a} `),
-  ];
-  if (variants.some((v) => t.includes(v))) return true;
-  const compact = t.replaceAll(' ', '');
-  return compactVariants(m.opps_name).some((w) => compact.includes(w));
+  return namesOpponent(t, m);
 }
 
 const HOUR = 3_600_000;

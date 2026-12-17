@@ -1,6 +1,5 @@
-// Import des matchs de KC depuis l'API LoL Esports.
-//   npm run import            tournois jamais importés, en cours ou récents
-//   npm run import -- --all   tous les tournois des ligues suivies
+// Import des matchs LoL de KC depuis l'API LoL Esports (lancé par import.ts).
+//   tournois jamais importés, en cours ou récents ; --all : tous
 //
 // 1. Découvre les tournois des ligues suivies (table leagues)
 // 2. Récupère les matchs de KC de chaque tournoi à importer (getStandings)
@@ -11,10 +10,9 @@
 // 5. Complète une seule fois chaque game terminée : patch et champions
 //    (livestats), y compris celles importées lors des passages précédents ;
 //    ajoute les games absentes de l'API (missing-games.ts)
-// 6. VODs, vérifiées en ligne à chaque passage : officielle LoL Esports par
-//    game (getEventDetails / getGames) et replay KC par match (chaîne
-//    Karmine Corp Replay, si YOUTUBE_API_KEY est définie)
-// 7. Affiche un bilan ; code de sortie 1 en cas d'erreur
+// 6. VOD officielle LoL Esports de chaque game, vérifiée en ligne à chaque
+//    passage (getEventDetails / getGames)
+// 7. Affiche un bilan et renvoie le nombre d'erreurs
 import { config } from '../config.ts';
 import { pool } from '../db/pool.ts';
 import { createLolApi, FatalApiError, type ScheduleEvent } from './lol/api.ts';
@@ -30,34 +28,14 @@ import {
   type ExtractedMatch,
 } from './lol/extract.ts';
 import { MISSING_GAMES } from './lol/missing-games.ts';
-import { mapLimit } from './lol/pool-limit.ts';
-import {
-  findKcReplays,
-  officialCandidates,
-  type ChannelVideo,
-  type MatchForReplay,
-  type OfficialVod,
-} from './lol/vods.ts';
-import { isVideoOnline, listUploads, youtubeUrl } from './lol/youtube.ts';
+import { mapLimit } from './pool-limit.ts';
+import { officialCandidates, type OfficialVod } from './vods/matching.ts';
+import { applyOfficialVods } from './vods/official.ts';
 
 const RECENT_DAYS = 14; // un tournoi fini depuis moins longtemps est réimporté
 const CONCURRENCY = 4;
-// Chaînes de replays, de la plus fiable à la moins : Karmine Corp Replay
-// (depuis février 2023), puis Kameto pour les matchs d'avant (2021 : LFL)
-const REPLAY_CHANNELS = [
-  { id: 'UCApmTE4So9oX7sPkDGgSpFQ', name: 'Karmine Corp Replay' }, // @KarmineCorpVOD
-  {
-    id: 'UCiRDO4sVx9dsyMm9F7eWMvw', // @KametoYTB : surtout autre chose
-    name: 'Kameto - Replays et VODs',
-    before: new Date('2023-01-01'),
-  },
-];
-
-if (!config.LOL_API_KEY) {
-  console.error('❌ LOL_API_KEY manquante (voir backend/.env.example)');
-  process.exit(1);
-}
-const api = createLolApi(config.LOL_API_KEY);
+// La présence de la clé est vérifiée par import.ts
+const api = createLolApi(config.LOL_API_KEY ?? '');
 const importAll = process.argv.includes('--all');
 
 const stats = {
@@ -75,8 +53,6 @@ const stats = {
   datesGuessed: 0,
   officialVods: 0,
   officialVodsDead: 0,
-  kcReplays: 0,
-  kcReplaysChecked: false,
   errors: 0,
 };
 
@@ -311,7 +287,8 @@ async function addMissingGames() {
 // --- 5. Détail des games (une seule fois par game) -------------------------------
 async function fetchGameDetails() {
   const { rows } = await pool.query<{ id: string; kc_team_id: string | null }>(
-    'SELECT id, kc_team_id FROM games WHERE details_fetched_at IS NULL',
+    `SELECT g.id, g.kc_team_id FROM games g JOIN matches m ON m.id = g.match_id
+     WHERE g.details_fetched_at IS NULL AND m.game = 'lol'`,
   );
   if (rows.length > 0) console.log(`${rows.length} game(s) à compléter`);
   await mapLimit(rows, CONCURRENCY, async ({ id, kc_team_id }) => {
@@ -349,27 +326,16 @@ async function fetchGameDetails() {
   });
 }
 
-// --- 6. VODs -------------------------------------------------------------------
-// Une vidéo n'est retenue que si YouTube la montre en ligne ; une réponse
-// douteuse (réseau) ne change rien à ce qui est enregistré.
-const onlineChecks = new Map<string, Promise<boolean | null>>();
-function checkOnline(videoId: string) {
-  let check = onlineChecks.get(videoId);
-  if (!check) {
-    check = isVideoOnline(videoId);
-    onlineChecks.set(videoId, check);
-  }
-  return check;
-}
-
+// --- 6. VOD officielle de chaque game -------------------------------------------
 async function updateOfficialVods() {
   const { rows } = await pool.query<{
     id: string;
     vod_youtube_id: string | null;
     vod_start_s: number | null;
   }>(
-    `SELECT id, vod_youtube_id, vod_start_s FROM games
-     WHERE id NOT LIKE 'leaguepedia:%'`,
+    `SELECT g.id, g.vod_youtube_id, g.vod_start_s
+     FROM games g JOIN matches m ON m.id = g.match_id
+     WHERE m.game = 'lol' AND g.id NOT LIKE 'leaguepedia:%'`,
   );
   const candidates = new Map(officialFromDetails);
   const toFetch = rows.map((r) => r.id).filter((id) => !candidates.has(id));
@@ -387,87 +353,13 @@ async function updateOfficialVods() {
     }
   });
 
-  await mapLimit(rows, 8, async (game) => {
-    const list = candidates.get(game.id);
-    if (!list) return; // getGames en échec : on garde l'existant
-    let chosen: OfficialVod | null = null;
-    let doubt = false;
-    for (const vod of list) {
-      const online = await checkOnline(vod.youtubeId);
-      if (online) {
-        chosen = vod;
-        break;
-      }
-      if (online === null) doubt = true;
-    }
-    if (!chosen && doubt) return;
-    if (!chosen && list.length > 0) stats.officialVodsDead++;
-    if (chosen) stats.officialVods++;
-    // getGames ne donne pas toujours le début : on garde celui déjà connu
-    const startS =
-      chosen?.startS ??
-      (chosen?.youtubeId === game.vod_youtube_id ? game.vod_start_s : null);
-    await pool.query(
-      `UPDATE games SET vod_youtube_id = $2, vod_start_s = $3, vod_locale = $4
-       WHERE id = $1
-         AND (vod_youtube_id, vod_start_s, vod_locale)
-             IS DISTINCT FROM ($2, $3, $4)`,
-      [game.id, chosen?.youtubeId ?? null, startS, chosen?.locale ?? null],
-    );
-  });
-}
-
-async function updateKcReplays() {
-  if (!config.YOUTUBE_API_KEY) {
-    console.log('YOUTUBE_API_KEY absente : replays KC non mis à jour');
-    return;
-  }
-  const { rows: matches } = await pool.query<MatchForReplay>(
-    `SELECT id, date, kc_team, competition, opps, opps_name FROM matches
-     WHERE game = 'lol' AND result IS NOT NULL AND date IS NOT NULL`,
-  );
-  const replays = new Map<string, ChannelVideo>();
-  for (const channel of REPLAY_CHANNELS) {
-    let videos;
-    try {
-      videos = await listUploads(channel.id, config.YOUTUBE_API_KEY);
-    } catch (error) {
-      // Une chaîne illisible : on garde les replays déjà enregistrés
-      logError(`chaîne ${channel.name}`, error);
-      return;
-    }
-    const todo = matches.filter(
-      (m) => !replays.has(m.id) && (!channel.before || m.date < channel.before),
-    );
-    for (const [id, video] of findKcReplays(todo, videos)) {
-      replays.set(id, video);
-    }
-  }
-
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('DELETE FROM vods');
-    for (const [matchId, video] of replays) {
-      await client.query(
-        `INSERT INTO vods (match_id, provider, url, title, fetched_at)
-         VALUES ($1, 'youtube', $2, $3, now())`,
-        [matchId, youtubeUrl(video.id), video.title],
-      );
-    }
-    await client.query('COMMIT');
-    stats.kcReplays = replays.size;
-    stats.kcReplaysChecked = true;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    logError('replays KC', error);
-  } finally {
-    client.release();
-  }
+  const { online, dead } = await applyOfficialVods(rows, candidates);
+  stats.officialVods = online;
+  stats.officialVodsDead = dead;
 }
 
 // --- Programme principal ---------------------------------------------------------
-async function main() {
+export async function importLol(): Promise<number> {
   const started = Date.now();
   const { rows: leagues } = await pool.query<League>(
     `SELECT l.id, l.competition_code
@@ -544,25 +436,15 @@ async function main() {
   await addMissingGames();
   await fetchGameDetails();
   await updateOfficialVods();
-  await updateKcReplays();
 
   const s = stats;
   console.log(`
-Bilan (${((Date.now() - started) / 1000).toFixed(1)} s)
+Bilan LoL (${((Date.now() - started) / 1000).toFixed(1)} s)
   tournois     ${s.tournamentsImported} importé(s), ${s.tournamentsDiscovered} nouveau(x) découvert(s)
   matchs       ${s.inserted} ajouté(s), ${s.updated} mis à jour
   games        ${s.games} (dont ${s.oldGames} retrouvée(s) avant 2024, ${s.missingGames} complétée(s) à la main) ; détail : ${s.gameDetails} complétée(s), ${s.gameDetailsMissing} sans données
-  VODs         ${s.officialVods} game(s) avec VOD officielle (${s.officialVodsDead} sans vidéo en ligne) ; ${s.kcReplaysChecked ? `${s.kcReplays} match(s) avec replay KC` : 'replays KC non mis à jour'}
+  VODs         ${s.officialVods} game(s) avec VOD officielle (${s.officialVodsDead} sans vidéo en ligne)
   dates        ${s.datesFromSchedule} calendrier, ${s.datesFromLivestats} 1re game, ${s.datesGuessed} déduite(s) (id + 1)
   erreurs      ${s.errors}`);
-  if (s.errors > 0) process.exitCode = 1;
-}
-
-try {
-  await main();
-} catch (error) {
-  console.error(`❌ Import interrompu : ${(error as Error).message}`);
-  process.exitCode = 1;
-} finally {
-  await pool.end();
+  return s.errors;
 }

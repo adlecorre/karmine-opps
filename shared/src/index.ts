@@ -17,9 +17,9 @@ export interface Match {
   best_of: number | null;
   score_kc: number;
   score_opps: number;
-  /** 'KC' ou 'KCB' */
+  /** LoL : 'KC' | 'KCB' ; Valorant : 'KC' | 'KCBS' | 'KCGC' */
   kc_team: string | null;
-  tournament_id: string | null;
+  /** 'lol' | 'val' */
   game: string;
   /** Détail game par game disponible (GET /api/matches/:id/games) */
   has_games?: boolean;
@@ -82,6 +82,8 @@ export interface OppSummary extends Opp {
 
 export interface CompetitionRecord extends WinLoss {
   competition: string;
+  /** 'lol' | 'val' */
+  game: string;
 }
 
 export interface OppDetail extends OppSummary {

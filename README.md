@@ -10,11 +10,15 @@ rivaux, avec bilans, scores et VODs.
 
 ## Fonctionnalités
 
+- **League of Legends** (depuis 2021) et **Valorant** (depuis 2024 : KC en
+  VCT, KC Blue Stars, KC GC), avec un filtre par jeu.
 - **Bilans** face à chaque Opp, globaux et par compétition.
 - **VODs** : le replay de la chaîne Karmine Corp Replay et la VOD officielle
-  LoL Esports de chaque game, vérifiés en ligne à chaque import.
+  (LoL Esports, Valorant Esports) de chaque game ou map, vérifiés en ligne à
+  chaque import.
 - **Thèmes** clair et sombre, qui suivent le réglage du système.
-- **Import automatique** des matchs depuis l'API LoL Esports.
+- **Import automatique** des matchs depuis les API LoL Esports et Valorant
+  Esports.
 
 ## Stack
 

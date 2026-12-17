@@ -25,8 +25,11 @@
         <span class="res win" aria-label="Game gagnée">V</span>
       } @else if (game.kc_won === false) {
         <span class="res loss" aria-label="Game perdue">D</span>
-      } @else {
+      } @else if (sport() === 'lol') {
         <span class="res unknown" aria-label="Résultat inconnu">?</span>
+      } @else {
+        <!-- Valorant : l'API ne donne pas le vainqueur de chaque map -->
+        <span class="res" aria-hidden="true"></span>
       }
       @if (game.kc && game.opp) {
         <!-- Côté de la map en étiquette neutre : le rouge est réservé aux défaites -->
@@ -71,7 +74,7 @@
             }
           </div>
         </div>
-      } @else {
+      } @else if (sport() === 'lol') {
         <p class="none">Compositions indisponibles pour cette game.</p>
       }
       @if (game.duration_s) {
@@ -86,7 +89,7 @@
           [href]="game.vod"
           target="_blank"
           rel="noopener noreferrer"
-          title="VOD officielle LoL Esports, au début de la game"
+          title="VOD officielle, au début de la game"
           [attr.aria-label]="'VOD officielle de la game ' + (game.number ?? '')"
           ><svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg

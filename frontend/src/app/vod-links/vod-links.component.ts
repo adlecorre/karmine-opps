@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 
 /**
  * Liens vers les VODs d'un match, trouvées et vérifiées par l'import :
@@ -26,11 +26,13 @@ import { Component, input } from '@angular/core';
         [href]="official()"
         target="_blank"
         rel="noopener noreferrer"
-        title="VOD officielle LoL Esports"
-        [attr.aria-label]="'VOD officielle LoL Esports du match ' + label()"
+        [title]="'VOD officielle ' + source()"
+        [attr.aria-label]="
+          'VOD officielle ' + source() + ' du match ' + label()
+        "
         ><svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M4 2.5v11l9-5.5z" /></svg
-        >LoL</a
+        >{{ sport() === 'val' ? 'VCT' : 'LoL' }}</a
       >
     }
     @if (!kc() && !official()) {
@@ -85,6 +87,11 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class VodLinksComponent {
+  /** 'lol' | 'val' : libellé de la VOD officielle */
+  readonly sport = input('lol');
+  protected readonly source = computed(() =>
+    this.sport() === 'val' ? 'Valorant Esports' : 'LoL Esports',
+  );
   /** Replay de la chaîne Karmine Corp Replay */
   readonly kc = input<string | null | undefined>(null);
   /** VOD officielle LoL Esports */

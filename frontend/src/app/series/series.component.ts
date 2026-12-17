@@ -17,6 +17,8 @@ export class SeriesComponent {
   readonly matchId = input.required<string>();
   readonly kcTeam = input<string | null>(null);
   readonly opp = input<string | null>(null);
+  /** 'lol' | 'val' : Valorant n'a ni compositions ni patch (phase 1) */
+  readonly sport = input('lol');
 
   protected readonly games = rxResource({
     params: () => this.matchId(),

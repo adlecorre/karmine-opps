@@ -1,6 +1,6 @@
 // Accès YouTube de l'import : liste des vidéos d'une chaîne et vérification
 // qu'une vidéo est en ligne.
-import type { ChannelVideo } from './vods.ts';
+import type { ChannelVideo } from './matching.ts';
 
 interface PlaylistPage {
   nextPageToken?: string;

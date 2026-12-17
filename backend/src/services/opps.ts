@@ -70,16 +70,19 @@ export async function getOppDetail(slug: string): Promise<OppDetail | null> {
   const [opp] = await listOpps(slug);
   if (!opp) return null;
 
-  const { rows } = await pool.query<WinLossRow & { competition: string }>(
-    `SELECT m.competition, ${WIN_LOSS}
+  const { rows } = await pool.query<
+    WinLossRow & { competition: string; game: string }
+  >(
+    `SELECT m.competition, m.game, ${WIN_LOSS}
      FROM matches m JOIN opp_codes c ON c.code = m.opps
      WHERE c.opp_slug = $1
-     GROUP BY m.competition
+     GROUP BY m.competition, m.game
      ORDER BY played DESC`,
     [slug],
   );
   const byCompetition: CompetitionRecord[] = rows.map((r) => ({
     competition: r.competition,
+    game: r.game,
     ...toWinLoss(r),
   }));
   const total = rows.reduce(
@@ -109,9 +112,15 @@ export async function getOppMatches(
   filters: { game?: string; competition?: string },
 ): Promise<Match[]> {
   const { rows } = await pool.query<Match>(
-    `SELECT m.*,
+    // Colonnes utiles au front seulement ; le détail game par game ne vaut
+    // d'être déplié que s'il apporte plus que la ligne du match (compositions
+    // LoL, ou VOD de chaque map d'une série Valorant)
+    `SELECT m.id, m.competition, m.game, m.date, m.result, m.opps, m.nbgames,
+            m.best_of, m.score_kc, m.score_opps, m.kc_team,
             EXISTS (SELECT 1 FROM games g
-                    WHERE g.match_id = m.id AND g.participants IS NOT NULL
+                    WHERE g.match_id = m.id
+                      AND (g.participants IS NOT NULL
+                           OR (m.nbgames > 1 AND g.vod_youtube_id IS NOT NULL))
             ) AS has_games,
             (SELECT v.url FROM vods v WHERE v.match_id = m.id) AS vod_kc,
             (SELECT ${VOD_URL} FROM games g
