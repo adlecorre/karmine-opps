@@ -1,17 +1,189 @@
-/* You can add global styles to this file, and also import other style files */
-@import './styles/variables.css';
+/*
+ * Direction artistique « tapis de découpe » : quadrillage fin tous les 24px,
+ * trait fort tous les 120px. Deux thèmes sur <html data-theme> :
+ * - light « Hybride » : bandeau bleu KC, page ivoire quadrillée de bleu ;
+ * - dark « Nuit » : tout en bleu nuit, quadrillage ivoire discret.
+ * L'orange ne sert qu'aux formes (contraste insuffisant pour du texte).
+ */
+:root {
+  --kc-blue: #0209fb;
+  --ivory: #f3ede3;
+  --ink: #0c0c10;
+  --orange: #ff5a1f;
+  --night: #0b0f3d;
+
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-body: Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Thème clair (Hybride) */
+  --bg: var(--ivory);
+  --fg: var(--ink);
+  --head: var(--kc-blue);
+  --muted: rgb(12 12 16 / 72%);
+  --ln: rgb(2 9 251 / 7%);
+  --ln-major: rgb(2 9 251 / 18%);
+  --card: var(--kc-blue);
+  --card-fg: var(--ivory);
+  --card-accent: none;
+  --card-logo-filter: invert(1);
+  --panel: #fbf8f1;
+  --panel-fg: var(--ink);
+  --panel-ln: rgb(2 9 251 / 18%);
+  --kc-filter: none;
+  color-scheme: light;
+}
+
+/* Bandeau du thème clair : le tapis bleu KC */
+:root:not([data-theme='dark']) .band {
+  --bg: var(--kc-blue);
+  --fg: var(--ivory);
+  --head: var(--ivory);
+  --muted: rgb(243 237 227 / 84%);
+  --ln: rgb(243 237 227 / 9%);
+  --ln-major: rgb(243 237 227 / 22%);
+  --kc-filter: invert(1);
+}
+
+[data-theme='dark'] {
+  --bg: var(--night);
+  --fg: var(--ivory);
+  --head: var(--ivory);
+  --muted: rgb(243 237 227 / 80%);
+  --ln: rgb(243 237 227 / 6%);
+  --ln-major: rgb(243 237 227 / 15%);
+  --card: var(--ivory);
+  --card-fg: var(--ink);
+  --card-accent: inset 0 6px 0 var(--kc-blue);
+  --card-logo-filter: none;
+  --panel: var(--ivory);
+  --panel-fg: var(--ink);
+  --panel-ln: rgb(12 12 16 / 14%);
+  --kc-filter: invert(1);
+  color-scheme: dark;
+}
 
 html,
 body {
-  height: 100%;
   margin: 0;
 }
+
+body,
+.band {
+  color: var(--fg);
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--ln-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ln-major) 1px, transparent 1px),
+    linear-gradient(var(--ln) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ln) 1px, transparent 1px);
+  background-size:
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
+}
+
 body {
+  min-height: 100vh;
+  overflow-x: clip;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* En thème sombre le bandeau se fond dans la page */
+[data-theme='dark'] .band {
+  background: none;
+}
+
+/* Bandeau pleine largeur depuis un conteneur centré */
+.bleed {
+  margin-inline: calc(50% - 50vw);
+  padding-inline: calc(50vw - 50%);
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-inline: 2rem;
+  box-sizing: border-box;
+}
+
+@media (max-width: 600px) {
+  .container {
+    padding-inline: 1.25rem;
+  }
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.eyebrow {
   margin: 0;
-  font-family: var(--font-family-main);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.display {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 0.95;
+  color: var(--head);
+}
+
+/* Règle graduée : trait tous les 24px, grand trait tous les 120px */
+.ruler {
+  background-image:
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 120px),
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 24px);
+  background-size:
+    100% 16px,
+    100% 7px;
+  background-repeat: no-repeat;
+  background-position: left bottom;
+}
+
+.panel {
+  background: var(--panel);
+  color: var(--panel-fg);
+  border-radius: 6px;
+  padding: 1.75rem;
+}
+
+.panel-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
 }
 
 a {
   color: inherit;
-  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

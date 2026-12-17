@@ -11,7 +11,10 @@ export interface Match {
   result: MatchResult | null;
   /** Code de l'équipe adverse, ex. 'VITB' */
   opps: string | null;
+  /** Nombre de games jouées (somme des scores) */
   nbgames: number | null;
+  /** Format de la série (1, 3 ou 5), null avant 2024 */
+  best_of: number | null;
   score_kc: number;
   score_opps: number;
   /** 'KC' ou 'KCB' */

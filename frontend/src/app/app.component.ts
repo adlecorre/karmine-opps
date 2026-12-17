@@ -1,29 +1,14 @@
-import { trigger, transition, style, animate } from '@angular/animations';
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
+import { ThemeService } from './theme.service';
+
 @Component({
   selector: 'app-root',
+  imports: [RouterLink, RouterOutlet],
   templateUrl: './app.component.html',
-  styleUrls: ['./app.component.css'],
-  animations: [
-    trigger('slideInFooter', [
-      transition(':enter', [
-        style({ transform: 'translateY(100%)', opacity: 0 }),
-        animate(
-          '500ms ease-out',
-          style({ transform: 'translateY(0)', opacity: 1 }),
-        ),
-      ]),
-    ]),
-  ],
-  changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false,
+  styleUrl: './app.component.css',
 })
 export class AppComponent {
-  title = 'KarmineVersusOpps';
-
-  constructor(public router: Router) {}
-  isHome(): boolean {
-    return this.router.url === '/';
-  }
+  protected readonly theme = inject(ThemeService);
+  protected readonly year = new Date().getFullYear();
 }

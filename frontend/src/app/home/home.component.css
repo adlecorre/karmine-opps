@@ -1,29 +1,120 @@
-.center-container {
+.hero {
+  padding-top: 3.5rem;
+  padding-bottom: 4rem;
+}
+
+.hero .display {
+  margin-top: 1rem;
+  max-width: 900px;
+  font-size: clamp(3.25rem, 8vw, 6.5rem);
+}
+
+.lead {
+  margin: 1.5rem 0 0;
+  max-width: 620px;
+  font-size: 1.1875rem;
+  color: var(--muted);
+}
+
+.measure {
   display: flex;
-  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 640px;
+  margin-top: 2.5rem;
+  font-size: 0.8125rem;
+  color: var(--head);
 }
 
-.opps {
-  display: inline-block;
-  text-align: center;
-
-  margin: 50px;
-
-  width: 166px;
-  height: 166px;
-
-  background: var(--color-background);
-  border: 1px solid var(--color-black);
-  border-radius: 14px;
-  transition: box-shadow 0.2s ease;
+.measure .tick {
+  width: 1.5px;
+  height: 18px;
+  background: currentColor;
 }
 
-.opps:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  cursor: pointer;
+.measure .line {
+  flex: 1;
+  height: 1.5px;
+  background: currentColor;
 }
 
-.opp-logo {
-  margin-top: 5px;
-  max-height: 100px;
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 1.5rem;
+  padding-top: 3.5rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  padding: 1.75rem;
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--card-fg);
+  box-shadow: var(--card-accent);
+  text-decoration: none;
+  transition: transform 0.15s;
+}
+
+.card:hover {
+  transform: translateY(-3px);
+}
+
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.card-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  filter: var(--card-logo-filter);
+}
+
+.codes {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+.card-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2.75rem;
+  line-height: 1;
+}
+
+.card-gauge {
+  max-width: 260px;
+}
+
+.disciplines {
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
+
+.cta {
+  margin-top: auto;
+  padding-top: 0.875rem;
+  border-top: 1.5px solid currentColor;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.state {
+  grid-column: 1 / -1;
+}
+
+.retry {
+  margin-left: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
 }

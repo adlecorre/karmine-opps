@@ -1,14 +1,50 @@
-<div class="home-container">
-  <div class="center-container">
-    @for (opp of opps | keyvalue; track opp) {
-      <a class="opps" [routerLink]="'/opps/' + opp.key">
-        <img
-          [src]="'assets/img/' + opp.key + '.png'"
-          alt="{{ opp.key }} logo"
-          class="opp-logo"
-        />
-        <h2>{{ opp.key }}</h2>
-      </a>
-    }
-  </div>
-</div>
+<section class="hero band bleed">
+  <p class="eyebrow">Dossier de confrontations</p>
+  <h1 class="display">Karmine Corp face à ses rivaux.</h1>
+  <p class="lead">
+    Chaque match de KC et KCB contre {{ rivalNames() }}, depuis 2021.
+  </p>
+  @if (opps.hasValue() && opps.value().length) {
+    <div class="measure mono" aria-hidden="true">
+      <span class="tick"></span><span class="line"></span>
+      <span
+        >{{ opps.value().length }} rivaux · {{ totals().played }} matchs ·
+        {{ totals().wins }} victoires KC</span
+      >
+      <span class="line"></span><span class="tick"></span>
+    </div>
+  }
+</section>
+
+<section class="cards" aria-label="Rivaux">
+  @if (opps.error()) {
+    <p class="state">
+      Impossible de charger les rivaux. L'API est-elle lancée ?
+      <button type="button" class="retry" (click)="opps.reload()">
+        Réessayer
+      </button>
+    </p>
+  } @else if (opps.isLoading() && !opps.value().length) {
+    <p class="state mono">Chargement…</p>
+  }
+  @for (opp of opps.value(); track opp.slug) {
+    <a class="card" [routerLink]="['/opps', opp.slug]">
+      <div class="card-top">
+        <img class="card-logo" [src]="'assets/img/' + opp.logo" alt="" />
+        <span class="mono codes">{{ opp.codes.join(' · ') }}</span>
+      </div>
+      <h2 class="card-name">{{ opp.name }}</h2>
+      <app-gauge
+        class="card-gauge"
+        [winrate]="opp.record.winrate"
+        [label]="wrLabel(opp)"
+      />
+      <span class="mono"
+        >{{ opp.record.wins }} V · {{ opp.record.losses }} D ·
+        {{ opp.record.played }} matchs</span
+      >
+      <span class="disciplines">{{ opp.disciplines.join(' · ') }}</span>
+      <span class="cta">Voir les confrontations →</span>
+    </a>
+  }
+</section>

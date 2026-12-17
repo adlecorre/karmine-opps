@@ -1,127 +1,107 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { oppsConfig } from '../../config/opps.config';
-import { gameMappings } from '../../config/gameMapping'; // Importez le fichier de mappage
-import { animate, style, transition, trigger } from '@angular/animations';
-import { MatchService } from '../match.service';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { httpResource } from '@angular/common/http';
+import { Title } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
+import type { Match, OppDetail } from '@karmine/shared';
+import { API_URL } from '../api';
+import { formatWinrate } from '../format';
+import { GaugeComponent } from '../gauge/gauge.component';
+import { VodButtonComponent } from '../vod-button/vod-button.component';
+
+const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-opps-page',
+  imports: [DatePipe, RouterLink, GaugeComponent, VodButtonComponent],
   templateUrl: './opps-page.component.html',
-  styleUrls: ['./opps-page.component.css'],
-  animations: [
-    trigger('fadeInUp', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'translateY(20px)' }),
-        animate(
-          '600ms ease-out',
-          style({ opacity: 1, transform: 'translateY(0)' }),
-        ),
-      ]),
-    ]),
-  ],
-  changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false,
+  styleUrl: './opps-page.component.css',
 })
-export class OppsPageComponent implements OnInit {
-  oppsName: string | undefined;
-  opps = oppsConfig;
-  opp: any = {};
-  allMatches: any[] = [];
-  matches: any[] = [];
-  teams: any[] = [];
-  matchesToCome: any[] = [];
-  activeCompetitions: Set<string> = new Set();
+export class OppsPageComponent {
+  private readonly api = inject(API_URL);
+  private readonly title = inject(Title);
 
-  constructor(
-    private readonly route: ActivatedRoute,
-    private readonly matchService: MatchService,
-  ) {}
+  /** Paramètre de route :slug (anciennes URLs en majuscules acceptées) */
+  readonly slug = input.required<string>();
+  private readonly base = computed(
+    () => `${this.api}/opps/${encodeURIComponent(this.slug().toLowerCase())}`,
+  );
 
-  ngOnInit(): void {
-    this.route.paramMap.subscribe((params) => {
-      this.oppsName = params.get('oppsName') ?? 'Not an opp';
-      this.getOppDetails();
+  protected readonly detail = httpResource<OppDetail>(() => this.base());
+  protected readonly matches = httpResource<Match[]>(
+    () => `${this.base()}/matches`,
+    { defaultValue: [] },
+  );
 
-      this.matchService.getMatches().subscribe({
-        next: (data) => {
-          this.allMatches = data;
-          console.log('Matches récupérés depuis l’API :', data);
-          this.extractTeams(this.allMatches);
-        },
-        error: (err) => {
-          console.error(
-            "Erreur lors du chargement des matchs depuis l'API :",
-            err,
-          );
-        },
+  protected readonly notFound = computed(
+    () =>
+      (this.detail.error() as { status?: number } | undefined)?.status === 404,
+  );
+
+  /** Filtre par compétition, remis à zéro quand on change de rival */
+  protected readonly competition = linkedSignal<string, string | null>({
+    source: this.slug,
+    computation: () => null,
+  });
+  protected readonly limit = linkedSignal({
+    source: () => [this.slug(), this.competition()],
+    computation: () => PAGE_SIZE,
+  });
+
+  protected readonly competitions = computed(() =>
+    (this.detail.value()?.byCompetition ?? []).map((c) => c.competition),
+  );
+
+  protected readonly filtered = computed(() => {
+    const comp = this.competition();
+    return this.matches
+      .value()
+      .filter((m) => comp === null || m.competition === comp);
+  });
+  protected readonly visible = computed(() =>
+    this.filtered().slice(0, this.limit()),
+  );
+
+  /** Une ligne par année, une case par match joué (ordre chronologique) */
+  protected readonly years = computed(() => {
+    const byYear = new Map<number, Match[]>();
+    for (const m of this.matches.value()) {
+      if (!m.date || !m.result) continue;
+      const year = new Date(m.date).getFullYear();
+      byYear.set(year, [...(byYear.get(year) ?? []), m]);
+    }
+    return [...byYear.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([year, list]) => {
+        const matches = list.sort((a, b) => a.date!.localeCompare(b.date!));
+        const wins = matches.filter((m) => m.result === 'win').length;
+        return { year, matches, wins, losses: matches.length - wins };
       });
+  });
+
+  protected readonly fmt = formatWinrate;
+
+  constructor() {
+    effect(() => {
+      const name = this.detail.value()?.name;
+      this.title.setTitle(
+        name ? `${name} — Karmine vs Opps` : 'Karmine vs Opps',
+      );
     });
   }
 
-  getOppDetails(): void {
-    if (this.oppsName && this.opps[this.oppsName]) {
-      this.opp = this.opps[this.oppsName];
-    } else {
-      this.opp = { aliases: ['Non trouvé'], games: [] };
-    }
+  protected wrLabel(d: OppDetail): string {
+    return `KC gagne ${formatWinrate(d.record.winrate)} des matchs contre ${d.name}`;
   }
 
-  extractTeams(matches: any[]): void {
-    matches.forEach((match: any) => {
-      if (
-        this.opp.aliases.some((alias: string) => match.opps.includes(alias))
-      ) {
-        this.matches.push(match);
-      }
-    });
+  protected showMore(): void {
+    this.limit.update((n) => n + PAGE_SIZE);
   }
-
-  formatDate(isoString: string): string {
-    const date = new Date(isoString);
-    return `${date.getDate().toString().padStart(2, '0')}/${(
-      date.getMonth() + 1
-    )
-      .toString()
-      .padStart(2, '0')}/${date.getFullYear()}`;
-  }
-
-  getFormattedScore(match: any): string {
-    const team0 = match.teams[0].code;
-    if (team0 === 'KCB' || team0 === 'KC') {
-      return `${match.scoreKC} - ${match.scoreOpps}`;
-    } else {
-      return `${match.scoreOpps} - ${match.scoreKC}`;
-    }
-  }
-
-  formatGame(game: string): string {
-    return game.toLowerCase().replace(/[^a-z0-9]/g, '');
-  }
-
-  formatGameName(game: string): string {
-    const mappedCompetition = gameMappings[game];
-    if (mappedCompetition) {
-      return mappedCompetition;
-    }
-    return game.toUpperCase();
-  }
-
-  toggleClicked(game: string): void {
-    if (this.activeCompetitions.has(game)) {
-      this.activeCompetitions.delete(game);
-    } else {
-      this.activeCompetitions.add(game);
-    }
-  }
-
-  isClicked(game: string): boolean {
-    return this.activeCompetitions.has(game);
-  }
-
-  formatCompetition(match: any): string {
-    return match.competition.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-  }
-
-  // Winrate calculation
 }
